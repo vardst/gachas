@@ -1,5 +1,4 @@
-// Unit roster with procedural portrait art.
-// Portraits are DiceBear 'lorelei' SVGs stored under /public/images/roster/<id>.svg.
+// The 24 toys. Each one is modelled in src/three/toys.ts and photographed by scripts/stills.mjs.
 
 export type Rarity = 3 | 4 | 5;
 
@@ -16,38 +15,34 @@ export interface Unit {
 const BASE = import.meta.env.BASE_URL;
 
 function mk(id: string, name: string, rarity: Rarity, color: string): Unit {
-  return { id, name, rarity, color, image: `${BASE}images/roster/${id}.svg` };
-}
-
-export function bannerImage(bannerId: string): string {
-  return `${BASE}images/banners/${bannerId}.jpg`;
+  return { id, name, rarity, color, image: `${BASE}toys/${id}.webp` };
 }
 
 export const roster: Unit[] = [
-  mk('aria',    'Aria',    5, '#E8B84A'),
-  mk('kestrel', 'Kestrel', 5, '#C76D7E'),
-  mk('nocturne','Nocturne',5, '#6F5BC6'),
-  mk('tessera', 'Tessera', 5, '#3F8DA6'),
-  mk('vesper',  'Vesper',  5, '#B85A3C'),
-  mk('briar',   'Briar',   4, '#8A6FD4'),
-  mk('cadmus',  'Cadmus',  4, '#4B8E6E'),
-  mk('drift',   'Drift',   4, '#2F7FB5'),
-  mk('echo',    'Echo',    4, '#C48A2E'),
-  mk('fern',    'Fern',    4, '#5A9B47'),
-  mk('glint',   'Glint',   4, '#C0813A'),
-  mk('hollow',  'Hollow',  4, '#7B6C9D'),
-  mk('iris',    'Iris',    4, '#AD5E8A'),
-  mk('ion',     'Ion',     3, '#6E7582'),
-  mk('jot',     'Jot',     3, '#7E8492'),
-  mk('knot',    'Knot',    3, '#77707E'),
-  mk('lint',    'Lint',    3, '#7A8278'),
-  mk('mote',    'Mote',    3, '#7A7470'),
-  mk('nib',     'Nib',     3, '#757E7A'),
-  mk('orb',     'Orb',     3, '#7E7774'),
-  mk('plait',   'Plait',   3, '#71787F'),
-  mk('quill',   'Quill',   3, '#7C7570'),
-  mk('ream',    'Ream',    3, '#76807E'),
-  mk('sigil',   'Sigil',   3, '#787070'),
+  mk('aria',    'Aria',    5, '#E9B93A'),
+  mk('kestrel', 'Kestrel', 5, '#C9574F'),
+  mk('nocturne','Nocturne',5, '#5A4BB0'),
+  mk('tessera', 'Tessera', 5, '#1F8C8C'),
+  mk('vesper',  'Vesper',  5, '#D8643A'),
+  mk('briar',   'Briar',   4, '#4E9A5B'),
+  mk('cadmus',  'Cadmus',  4, '#7AB648'),
+  mk('drift',   'Drift',   4, '#3B82C4'),
+  mk('echo',    'Echo',    4, '#8B5FBF'),
+  mk('fern',    'Fern',    4, '#5DAE4B'),
+  mk('glint',   'Glint',   4, '#F08A2C'),
+  mk('hollow',  'Hollow',  4, '#DCE3F2'),
+  mk('iris',    'Iris',    4, '#8D6BD8'),
+  mk('ion',     'Ion',     3, '#F2695C'),
+  mk('jot',     'Jot',     3, '#F4C534'),
+  mk('knot',    'Knot',    3, '#3F7FD0'),
+  mk('lint',    'Lint',    3, '#F59BB6'),
+  mk('mote',    'Mote',    3, '#5CC7A4'),
+  mk('nib',     'Nib',     3, '#F28C3B'),
+  mk('orb',     'Orb',     3, '#A98BE0'),
+  mk('plait',   'Plait',   3, '#D9483B'),
+  mk('quill',   'Quill',   3, '#56A860'),
+  mk('ream',    'Ream',    3, '#62B4E6'),
+  mk('sigil',   'Sigil',   3, '#9C6B4A'),
 ];
 
 export const fiveStars = roster.filter(u => u.rarity === 5);

@@ -38,7 +38,7 @@ export interface Currency {
 
 export const distributions: Distribution[] = [
   { id: 'flat',     name: 'Flat',     desc: 'Fixed probabilities per pull, independent trials' },
-  { id: 'step_up',  name: 'Step-Up',  desc: 'Probabilities shift per consecutive roll within a cycle' },
+  { id: 'step_up',  name: 'Step-Up',  desc: 'Batches of ten run through five steps with rising promises' },
   { id: 'box',      name: 'Box',      desc: 'Finite pool, pulled items removed until reset' },
   { id: 'preview',  name: 'Preview',  desc: 'Next N pulls revealed before commitment' },
   { id: 'sugoroku', name: 'Sugoroku', desc: 'Pulls advance a pawn on a reward track' },
@@ -156,7 +156,7 @@ export function getExample(d: Distribution, b: Banner, g: Guarantee, c: Currency
 
 export function getNotes(d: Distribution, b: Banner, g: Guarantee, c: Currency): string[] {
   const notes: string[] = [];
-  if (d.id === 'step_up') notes.push('Step-up works best with 8-10 roll cycles; longer feels like a treadmill.');
+  if (d.id === 'step_up') notes.push('Short cycles work best; a long one feels like a treadmill.');
   if (d.id === 'box') notes.push('Bounded completion — max whale spend is the pool cost. Good for completionists.');
   if (d.id === 'preview') notes.push('Reveal mechanics trade monetization for regulatory safety. Monetization drops 20-40% typically.');
   if (d.id === 'sugoroku') notes.push('Event-scale design only; high UI cost. Never the core system.');

@@ -1,0 +1,138 @@
+import type { ReactNode } from 'react';
+import type { Combo } from '../data/primitives';
+import { fiveStars, type Unit } from '../data/roster';
+import { fiveOdds, rateUpOdds } from '../engine/engine';
+import { choicesFor, rulesFor } from '../engine/rules';
+import { SHARDS_PER_CRAFT, STEPS, TRACK_LENGTH, WISHLIST_MAX } from '../engine/types';
+import type { Gacha } from '../lib/useGacha';
+import { num, pct } from '../lib/words';
+
+const list = (units: Unit[]) => units.map(u => u.name).join(' or ');
+
+/** What the machine owes the visitor right now. Only the rules this machine has are shown. */
+export default function Meters({ combo, game }: { combo: Combo; game: Gacha }) {
+  const { state: s, busy } = game;
+  const rules = rulesFor(combo);
+  const { luck } = s;
+  const dist = combo.dist.id;
+  const fivesLeft = luck.box.filter(u => u.rarity === 5);
+  const base = dist === 'box' ? (luck.box.length ? fivesLeft.length / luck.box.length : rules.five) : rules.five;
+  const odds = fiveOdds(luck, rules, base);
+  const choices = choicesFor(combo, s.wishlist);
+  const toFloor = Math.max(1, 10 - luck.sinceFour);
+  const toPity = rules.hardPity - luck.sinceFive;
+  const nextPrize = 5 - (luck.tile % 5);
+
+  return (
+    <section className="meters">
+      <h2>Where you stand</h2>
+
+      {dist === 'wishlist' && (
+        <Meter title={s.wishlist.length ? `${s.wishlist.length} of ${WISHLIST_MAX} on your wishlist` : 'Choose up to three toys'}
+          text={s.wishlist.length ? 'Every 5★ will be one of these.' : 'With an empty wishlist a 5★ can be any of the five.'}>
+          <div className="choices">
+            {fiveStars.map(u => {
+              const on = s.wishlist.includes(u.id);
+              return (
+                <button key={u.id} className="toy-btn" aria-pressed={on} disabled={busy || (!on && s.wishlist.length >= WISHLIST_MAX)} onClick={() => game.wish(u.id)}>
+                  <img src={u.image} alt="" />{u.name}
+                </button>
+              );
+            })}
+          </div>
+        </Meter>
+      )}
+
+      {dist === 'step_up' && (
+        <Meter title={`Next ten: ${STEPS[s.step].name.toLowerCase()}`} text="Only tens move you up a step. After the fifth it starts again.">
+          <ol className="steps">
+            {STEPS.map((st, i) => <li key={st.name} aria-current={i === s.step ? 'step' : undefined} className={i < s.step ? 'past' : ''}>{st.name}</li>)}
+          </ol>
+        </Meter>
+      )}
+
+      {dist === 'preview' && (
+        <Meter title="In the window" text="They drop from left to right. A ten takes these three and seven you cannot see.">
+          <ol className="window">
+            {s.queue.map((p, i) => <li key={`${s.turns}-${i}`} className={`r${p.result.rarity}`}><img src={p.result.unit.image} alt="" /><b>{p.result.unit.name}</b> {p.result.rarity}★</li>)}
+          </ol>
+        </Meter>
+      )}
+
+      {dist === 'sugoroku' && (
+        <Meter title={`Tile ${luck.tile} of ${TRACK_LENGTH}`} text={`In ${nextPrize} ${nextPrize === 1 ? 'turn' : 'turns'}: ${(luck.tile + nextPrize) % 10 === 0 ? `a 5★${rules.featuredFive.length ? `, ${list(rules.featuredFive)}` : ''}` : 'a 4★ or better'}.`}>
+          <Bar value={luck.tile} max={TRACK_LENGTH} marks={[10, 20, 30]} />
+        </Meter>
+      )}
+
+      {dist === 'box' && (
+        <Meter title={`${luck.box.length} capsules left`} text={fivesLeft.length
+          ? `Still inside: ${fivesLeft.length} ${fivesLeft.length === 1 ? 'toy' : 'toys'} with 5★ and ${luck.box.filter(u => u.rarity === 4).length} with 4★. Right now a 5★ is a ${pct(odds)} chance.`
+          : luck.box.length ? 'Every 5★ is already out. A new box brings them back.' : 'Empty. The next turn opens a new box.'}>
+          <Bar value={luck.box.length} max={90} />
+          <button className="btn" disabled={busy || luck.box.length === 90} onClick={game.refill}>Open a new box</button>
+        </Meter>
+      )}
+
+      {rules.hardPity > 0 && (
+        <Meter title={toPity === 1 ? 'The next turn is a 5★' : `5★ for certain within ${toPity} turns`}
+          text={rules.softPity === 0 ? `The odds stay at ${pct(odds)} until then.`
+            : luck.sinceFive >= rules.softPity ? `Soft pity is on. The next turn has a ${pct(odds)} chance.`
+            : `The odds are ${pct(odds)} now and start to climb in ${rules.softPity - luck.sinceFive} ${rules.softPity - luck.sinceFive === 1 ? 'turn' : 'turns'}.`}>
+          <Bar value={luck.sinceFive} max={rules.hardPity} marks={rules.softPity ? [rules.softPity] : []} hot={rules.softPity > 0 && luck.sinceFive >= rules.softPity} />
+        </Meter>
+      )}
+
+      {rules.rateUp > 0 && dist !== 'wishlist' && (
+        <Meter title={luck.carryOver ? `The next 5★ is ${list(rules.featuredFive)}` : `${pct(rateUpOdds(luck, rules))} chance that a 5★ is ${list(rules.featuredFive)}`}
+          text={luck.carryOver ? 'You lost the last flip, so this one is owed to you.'
+            : rules.adaptive ? 'Lose the flip and the next one is owed to you. Each loss in a row also adds 10% to the next flip.'
+            : 'Lose the flip and the next one is owed to you.'} />
+      )}
+
+      {rules.floor && dist !== 'sugoroku' && (
+        <Meter title={toFloor === 1 ? 'The next turn is a 4★ or better' : `4★ or better within ${toFloor} turns`}>
+          <Bar value={Math.min(9, luck.sinceFour)} max={10} dots />
+        </Meter>
+      )}
+
+      {rules.spark > 0 && (
+        <Meter title={`${num(s.spark)} of ${rules.spark} towards a spark`} text={`One per turn. ${rules.spark} buy ${choices.length === 1 ? list(choices) : 'the 5★ you want'}.`}>
+          <Bar value={s.spark} max={rules.spark} />
+          {s.spark >= rules.spark && <Trade choices={choices} busy={busy} verb="Take" onPick={game.spark} />}
+        </Meter>
+      )}
+
+      {rules.shards && (
+        <Meter title={`${num(s.shards)} of ${SHARDS_PER_CRAFT} shards`} text={`Duplicates pay 1, 3 or 25 shards by rarity. ${SHARDS_PER_CRAFT} make ${choices.length === 1 ? list(choices) : 'the 5★ you want'}.`}>
+          <Bar value={s.shards} max={SHARDS_PER_CRAFT} />
+          {s.shards >= SHARDS_PER_CRAFT && <Trade choices={choices} busy={busy} verb="Make" onPick={game.craft} />}
+        </Meter>
+      )}
+
+      {!rules.floor && dist === 'flat' && (
+        <Meter title={`${pct(rules.five)}, every single turn`} text={`${luck.sinceFive > 0 ? `${luck.sinceFive} turns without a 5★ so far, and it makes no difference.` : 'No pity, no floor, no memory.'}`} />
+      )}
+    </section>
+  );
+}
+
+function Meter({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
+  return <div className="meter"><h3>{title}</h3>{text && <p>{text}</p>}{children}</div>;
+}
+function Bar({ value, max, marks = [], hot, dots }: { value: number; max: number; marks?: number[]; hot?: boolean; dots?: boolean }) {
+  if (dots) return <div className="dots" aria-hidden>{Array.from({ length: max }, (_, i) => <i key={i} className={i < value ? 'on' : ''} />)}</div>;
+  return (
+    <div className={hot ? 'bar hot' : 'bar'} aria-hidden>
+      <i style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
+      {marks.map(m => <u key={m} style={{ left: `${(m / max) * 100}%` }} />)}
+    </div>
+  );
+}
+function Trade({ choices, busy, verb, onPick }: { choices: Unit[]; busy: boolean; verb: string; onPick: (id: string) => void }) {
+  return (
+    <div className="choices">
+      {choices.map(u => <button key={u.id} className="toy-btn" disabled={busy} onClick={() => onPick(u.id)}><img src={u.image} alt="" />{verb} {u.name}</button>)}
+    </div>
+  );
+}
