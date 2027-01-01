@@ -18,120 +18,121 @@ export function guaranteeFamily(gid: GuaranteeId): GuaranteeFamily {
 export interface GachaType {
   key: string;
   title: string;
+  /** The same name, set in two lines for the card on the machine. */
+  sign: [string, string];
   subtitle: string;
-  accent: string;
   flavor: string;
   category: 'named' | 'generic';
   mechanicFocus: 'pity' | 'spark' | 'shards' | 'pure' | 'batch' | 'full' | 'box' | 'preview' | 'sugoroku' | 'wishlist' | 'step_up';
 }
 
-// 12 named flavor types.
+// Machines named after a real game or format.
 export const NAMED_TYPES: Record<string, GachaType> = {
   'hoyoverse-standard': {
     key: 'hoyoverse-standard',
     title: 'HoYoverse Standard',
+    sign: ['HoYoverse', 'Standard'],
     subtitle: 'Flat rates · Limited banner · 50/50 + carry-over',
-    accent: '#7EC4F5',
-    flavor: 'The genre baseline used by Honkai: Star Rail, Zenless Zone Zero, and pre-5.0 Genshin. 50/50 on featured 5★, hard pity at 90, soft ramp from 74. Lose the 50/50, next 5★ is guaranteed featured. Understood instantly by any 2020+ gacha player.',
+    flavor: 'The pattern of Honkai: Star Rail, Zenless Zone Zero and Genshin before 5.0. A 5★ is a coin flip between the featured toy and any other. Lose the flip and the next 5★ is the featured one for certain.',
     category: 'named',
     mechanicFocus: 'pity',
   },
   'genshin-radiance': {
     key: 'genshin-radiance',
-    title: 'Genshin 5.0+ (Capturing Radiance)',
+    title: 'Genshin 5.0+',
+    sign: ['Genshin 5.0+', 'Capturing Radiance'],
     subtitle: 'Flat rates · Limited · Adaptive 55/45 + carry-over',
-    accent: '#E8B84A',
-    flavor: 'Genshin v5.0+ response to streakbreaker fatigue. After losing a 50/50, Radiance raises the next rate-up roll by ~10% per consecutive loss. Player-friendly upgrade without giving up 50/50 entirely.',
+    flavor: 'Genshin from version 5.0 on. The flip starts at 55%, and each flip you lose in a row adds 10% to the next one. Losing still makes the next 5★ the featured one.',
     category: 'named',
     mechanicFocus: 'pity',
   },
   'granblue-classic': {
     key: 'granblue-classic',
     title: 'Granblue Classic',
+    sign: ['Granblue', 'Classic'],
     subtitle: 'Flat rates · Permanent pool · Spark only',
-    accent: '#2F9DFF',
-    flavor: 'No rate-up guarantee — instead a fixed "spark" threshold (~300 pulls) lets you pick any featured unit outright. Whale clarity via deterministic floor rather than probabilistic pity. Used by Granblue Fantasy and Nikke.',
+    flavor: 'Granblue Fantasy and Nikke. The odds never improve, but after 300 turns you simply take the toy you want.',
     category: 'named',
     mechanicFocus: 'spark',
   },
   'arknights-limited': {
     key: 'arknights-limited',
     title: 'Arknights Limited',
+    sign: ['Arknights', 'Limited'],
     subtitle: 'Flat rates · Limited · Soft+Hard pity + Spark',
-    accent: '#C76D7E',
-    flavor: 'Layered safety: pity guarantees a 6★ by pull 99 AND a spark ticket at 300 pulls redeems the limited of your choice. Known as "dual ceiling" — both probabilistic soft guarantees and a deterministic floor.',
+    flavor: 'Two ceilings at once: pity makes a 5★ certain by turn 90, and 300 turns buy the limited toy outright.',
     category: 'named',
     mechanicFocus: 'spark',
   },
   'anniversary-megabanner': {
     key: 'anniversary-megabanner',
     title: 'Anniversary Megabanner',
+    sign: ['Anniversary', 'Megabanner'],
     subtitle: 'Flat rates · Festival · Full suite of guarantees',
-    accent: '#FFD86F',
-    flavor: 'Max-generosity anniversary-tier banner: doubled rates, 50/50 with carry-over, spark tickets, shard conversion, adaptive Radiance. Prints money once a year; unsustainable as a default.',
+    flavor: 'The once-a-year party. Odds are doubled, and pity, rate-up, carry-over, spark and shards are all switched on.',
     category: 'named',
     mechanicFocus: 'full',
   },
   'dragalia-box': {
     key: 'dragalia-box',
     title: 'Dragalia Box',
+    sign: ['Dragalia', 'Box'],
     subtitle: 'Box draw · Finite pool · 10× batch floor',
-    accent: '#A0D468',
-    flavor: 'Pulls are drawn from a finite box pool — each pulled item is removed until reset. Bounded whale spend: max cost equals the pool cost. The ethical gacha archetype (RIP Dragalia Lost).',
+    flavor: 'Named after the late Dragalia Lost. There are 90 capsules in the box and nothing goes back in, so 90 turns get you everything.',
     category: 'named',
     mechanicFocus: 'box',
   },
   'festival-box': {
     key: 'festival-box',
     title: 'Festival Box',
+    sign: ['Festival', 'Box'],
     subtitle: 'Box · Festival banner · Anniversary-scale',
-    accent: '#FF9FD5',
-    flavor: 'A box banner scaled up for festival/anniversary: doubled rates, juicier drops, often with multiple featured 5★s mixed into the finite pool. Deeply satisfying because every pull visibly depletes the box.',
+    flavor: 'A box for a festival: still 90 capsules, but with six 5★ toys instead of three, and two of them are featured.',
     category: 'named',
     mechanicFocus: 'box',
   },
   'sekai-step-up': {
     key: 'sekai-step-up',
     title: 'Sekai Step-Up',
+    sign: ['Sekai', 'Step-Up'],
     subtitle: 'Step-up cycles · Limited · Spark + Pity',
-    accent: '#FF8FB1',
-    flavor: 'Each 10-pull step in a cycle escalates: step 3 guarantees 4★+, step 5 guarantees 5★ featured. Spark threshold layered on top. Player psychology is built around the step reveal moment — the "should I commit to step 5?" hook.',
+    flavor: 'The Project Sekai hook. Five tens in a row, each with a better promise, ending in a certain featured 5★. Spark and pity run underneath.',
     category: 'named',
     mechanicFocus: 'step_up',
   },
   'festival-step-up': {
     key: 'festival-step-up',
     title: 'Festival Step-Up',
+    sign: ['Festival', 'Step-Up'],
     subtitle: 'Step-up · Festival banner',
-    accent: '#FFB6E6',
-    flavor: 'Step-up mechanic on a festival/anniversary banner. Steps are usually shorter (6-8 instead of 10) and loaded with discounts. Engagement-per-pull is exceptional; it prints money.',
+    flavor: 'The same five steps on a festival banner, so the normal odds are doubled as well.',
     category: 'named',
     mechanicFocus: 'step_up',
   },
   'solo-leveling-model': {
     key: 'solo-leveling-model',
     title: 'Solo Leveling Wishlist',
+    sign: ['Solo Leveling', 'Wishlist'],
     subtitle: 'Wishlist · Limited · Spark + Pity',
-    accent: '#9B6CFF',
-    flavor: 'Top-rarity pulls resolve to a player-chosen pool of 3. Dupe pain dissolves — you get what you want. Works best with rosters under 30 characters where every character is relatively unique.',
+    flavor: 'Solo Leveling: Arise. You choose up to three 5★ toys and every 5★ is one of them, with pity and spark on top.',
     category: 'named',
     mechanicFocus: 'wishlist',
   },
   'transparent-reveal': {
     key: 'transparent-reveal',
     title: 'Transparent Reveal',
+    sign: ['Transparent', 'Reveal'],
     subtitle: 'Preview · Limited · Soft+Hard pity',
-    accent: '#4FC98D',
-    flavor: 'Next 3 pulls are shown before commit. Removes surprise entirely — trades monetization for regulatory safety. Monetization typically drops 20–40% but regulators love it and so does a quiet segment of players.',
+    flavor: 'The next three capsules sit in the window. Nothing is a surprise, which regulators like and revenue usually does not.',
     category: 'named',
     mechanicFocus: 'preview',
   },
   'sugoroku-track': {
     key: 'sugoroku-track',
     title: 'Sugoroku Track',
+    sign: ['Sugoroku', 'Track'],
     subtitle: 'Board-advancement gacha · Event-scale',
-    accent: '#FFA94D',
-    flavor: 'Pulls advance a pawn around a 40-tile board. Tiles 10, 20, 30 award featured 5★; milestones (5, 15, 25, 35) award 4★. Event-scale only — high UI cost, deeply engaging when done right.',
+    flavor: 'Each turn moves the pawn one tile along a 40-tile track. Every fifth tile pays at least a 4★ and every tenth a 5★.',
     category: 'named',
     mechanicFocus: 'sugoroku',
   },
@@ -160,52 +161,28 @@ export function classifyCombo(combo: Combo): string {
   return `${dist.id}-${family}`;
 }
 
-/** Pretty title for generic buckets. */
-function genericTitle(dist: DistId, family: GuaranteeFamily): string {
-  const distLabel: Record<DistId, string> = {
-    flat: 'Flat', step_up: 'Step-Up', box: 'Box', preview: 'Preview', sugoroku: 'Sugoroku', wishlist: 'Wishlist',
-  };
-  const familyLabel: Record<GuaranteeFamily, string> = {
-    pure: 'Pure RNG', batch: 'Batch-floor only', pity: 'Pity-based', spark: 'Spark-based', shards: 'Shard conversion', full: 'Full-suite',
-  };
-  return `${distLabel[dist]} · ${familyLabel[family]}`;
-}
-
-function genericSubtitle(dist: DistId, family: GuaranteeFamily, banners: Set<string>): string {
-  const bannerList = [...banners].join(', ');
-  return `${genericTitle(dist, family)} · banners: ${bannerList}`;
-}
-
-function genericAccent(family: GuaranteeFamily): string {
-  switch (family) {
-    case 'pure':   return '#e36b6b';
-    case 'batch':  return '#a0d468';
-    case 'pity':   return '#7EC4F5';
-    case 'spark':  return '#c76d7e';
-    case 'shards': return '#d4a26f';
-    case 'full':   return '#ffd86f';
-  }
-}
-
-function genericFlavor(dist: DistId, family: GuaranteeFamily): string {
-  const distDesc: Record<DistId, string> = {
-    flat: 'Independent trials — every pull is a fresh roll at the base rate.',
-    step_up: 'Pulls organized into escalating cycles; late steps guarantee rarity floors.',
-    box: 'Draws without replacement from a finite pool; every pull visibly depletes the box.',
-    preview: 'Next pulls are revealed before commitment. Eliminates surprise.',
-    sugoroku: 'Pulls advance a pawn around a reward track. Tile-based payouts.',
-    wishlist: 'Top-rarity outcomes resolve to the player\'s chosen pool.',
-  };
-  const familyDesc: Record<GuaranteeFamily, string> = {
-    pure: 'No safety nets at all. High volatility, high regret; regulatory risk in 2026+.',
-    batch: 'Only guarantee is the 10× batch floor — a minimum rarity on every tenth pull.',
-    pity: 'Probabilistic soft ramp + deterministic hard pity. Optionally with 50/50, 70/30, or adaptive Radiance.',
-    spark: 'Spark threshold: accumulate N pulls, redeem for a guaranteed featured unit of choice.',
-    shards: 'Duplicates convert to shards; shards can be crafted into a featured 5★.',
-    full: 'Everything stacked: soft+hard pity, rate-up with carry-over, spark, shards, adaptive Radiance.',
-  };
-  return `${distDesc[dist]} ${familyDesc[family]}`;
-}
+const DIST_LABEL: Record<DistId, string> = {
+  flat: 'Flat', step_up: 'Step-Up', box: 'Box', preview: 'Preview', sugoroku: 'Sugoroku', wishlist: 'Wishlist',
+};
+const FAMILY_LABEL: Record<GuaranteeFamily, string> = {
+  pure: 'Pure luck', batch: 'Tenth-turn floor', pity: 'Pity', spark: 'Spark', shards: 'Shards', full: 'Everything',
+};
+const DIST_TEXT: Record<DistId, string> = {
+  flat: 'Every turn is a fresh roll at the same odds.',
+  step_up: 'Tens come in a cycle of five steps, and the later steps promise more.',
+  box: 'There are 90 capsules in the box and nothing goes back in, so every turn changes the odds.',
+  preview: 'The next three capsules sit in the window, so you know what you are paying for.',
+  sugoroku: 'Each turn moves a pawn along a track of prizes.',
+  wishlist: 'You choose up to three 5★ toys, and every 5★ is one of them.',
+};
+const FAMILY_TEXT: Record<GuaranteeFamily, string> = {
+  pure: 'There is no safety net of any kind.',
+  batch: 'The only promise is a 4★ or better at least every tenth turn.',
+  pity: 'The longer you go without a 5★, the closer a certain one gets.',
+  spark: 'Every turn also counts towards a 5★ of your choice.',
+  shards: 'Duplicates melt into shards, and enough shards make a 5★ of your choice.',
+  full: 'Pity, a rate-up with carry-over, spark and shards all run at once.',
+};
 
 /** Build the full type registry for generic buckets. */
 export function buildGenericTypes(): Record<string, GachaType> {
@@ -223,10 +200,10 @@ export function buildGenericTypes(): Record<string, GachaType> {
     const focus = focusForGeneric(distId, familyId);
     out[key] = {
       key,
-      title: genericTitle(distId, familyId),
-      subtitle: genericSubtitle(distId, familyId, banners),
-      accent: genericAccent(familyId),
-      flavor: genericFlavor(distId, familyId),
+      title: `${DIST_LABEL[distId]} · ${FAMILY_LABEL[familyId]}`,
+      sign: [DIST_LABEL[distId], FAMILY_LABEL[familyId]],
+      subtitle: [...banners].join(', '),
+      flavor: `${DIST_TEXT[distId]} ${FAMILY_TEXT[familyId]}`,
       category: 'generic',
       mechanicFocus: focus,
     };
