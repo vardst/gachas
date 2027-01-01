@@ -6,6 +6,7 @@ import { roster } from '../data/roster';
 import { rulesFor } from '../engine/rules';
 import Meters from '../play/Meters';
 import Machine from '../play/Machine';
+import { worldFor } from '../three/worlds';
 import { useGacha } from '../lib/useGacha';
 import { measuredFor, NET_NAMES, num, pct, reason, typeOf, variant } from '../lib/words';
 
@@ -39,7 +40,7 @@ function Table({ combo }: { combo: Combo }) {
   useEffect(() => { document.title = `${type.title} · Gacha Lab`; return () => { document.title = 'Gacha Lab'; }; }, [type.title]);
 
   return (
-    <main className="play">
+    <main className="play" data-night={worldFor(type.key).night || undefined}>
       <Machine combo={combo} type={type} game={game} />
 
       <div className="panel">

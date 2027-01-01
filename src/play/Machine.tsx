@@ -9,8 +9,8 @@ import { machineImage, num, reason } from '../lib/words';
 import { HEAP } from '../three/machine';
 import { loadFonts, loadToyImage, paintSign } from '../three/sign';
 import { type Spot, Stage } from '../three/stage';
+import { worldFor } from '../three/worlds';
 
-const WALL = '#DDE8D7';
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function dress(stage: Stage, combo: Combo, s: EngineState): void {
@@ -23,10 +23,9 @@ function dress(stage: Stage, combo: Combo, s: EngineState): void {
   stage.wake();
 }
 
-/** Size the stage, and draw the floor of the page where the 3D floor meets the wall. */
+/** The picture fills the whole stage, behind the menu and the buttons. The machine keeps to the scene. */
 function fit(stage: Stage, el: HTMLElement): void {
-  stage.resize(el.clientWidth, el.clientHeight);
-  el.parentElement!.style.setProperty('--line', `${Math.round(el.offsetTop + el.clientHeight * stage.horizon())}px`);
+  stage.resize(el.clientWidth, el.parentElement!.clientHeight, el.offsetTop, el.clientHeight);
 }
 
 export default function Machine({ combo, type, game }: {
@@ -40,7 +39,12 @@ export default function Machine({ combo, type, game }: {
   const [view, setView] = useState<'loading' | 'live' | 'still'>('loading');
   const sign = useMemo(() => signFor(type), [type]);
   const { state, results, busy, dismiss, setOpener } = game;
-  const first = useRef(state);
+  const now = useRef(state);
+  useEffect(() => { now.current = state; }, [state]);
+  const world = worldFor(type.key);
+  // Counts how often the browser took the 3D away. Each time it is built again, twice at most.
+  const [losses, setLosses] = useState(0);
+  const ready = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => { turn.current = () => game.turn(1); }, [game]);
 
@@ -53,14 +57,16 @@ export default function Machine({ combo, type, game }: {
       fit(made, el);
       if (!made.busy) setSpots(made.spots());
     });
-    void (async () => {
+    ready.current = (async () => {
       const [pics] = await Promise.all([Promise.all(sign.toys.map(loadToyImage)).catch(() => []), loadFonts()]);
       if (gone) return;
       const theme = themeFor(type.key);
+      if (losses > 2) return;
       try {
         made = new Stage(canvas.current!, {
-          spec: { dist: combo.dist.id, theme, sign: paintSign(sign.lines, theme, pics), count: HEAP[combo.dist.id] },
-          theme, wall: WALL, reduced: calm(), onCrank: () => turn.current(),
+          spec: { dist: combo.dist.id, theme, sign: paintSign(sign.lines, theme, pics), count: HEAP[combo.dist.id], filling: world.filling, lamp: world.glow[2] },
+          theme, world, reduced: calm(), onCrank: () => turn.current(),
+          onLost: () => { setView(losses < 2 ? 'loading' : 'still'); setLosses(losses + 1); },
         });
       } catch (e) {
         console.warn('No 3D here, showing a picture instead.', e);
@@ -68,16 +74,19 @@ export default function Machine({ combo, type, game }: {
         return;
       }
       stage.current = made;
-      dress(made, combo, first.current);
+      dress(made, combo, now.current);
       fit(made, el);
       ro.observe(el);
+      ro.observe(el.parentElement!);
       setView('live');
     })();
     return () => { gone = true; ro.disconnect(); made?.destroy(); stage.current = null; };
-  }, [combo, type, sign]);
+  }, [combo, type, sign, world, losses]);
 
   useEffect(() => {
     setOpener(async (got, next) => {
+      // A turn bought while the machine is still being built waits for it.
+      await Promise.race([ready.current, new Promise(done => setTimeout(done, 6000))]);
       const s = stage.current;
       if (!s) return;
       const left = combo.dist.id === 'box' ? next.luck.box.length : null;
@@ -90,9 +99,10 @@ export default function Machine({ combo, type, game }: {
   useEffect(() => { if (stage.current && !busy) dress(stage.current, combo, state); }, [combo, state, busy]);
 
   const putAway = useCallback(() => { void stage.current?.clear(); dismiss(); }, [dismiss]);
-  const onStage = () => {
+  const onStage = (e: React.MouseEvent) => {
     if (stage.current?.tookClick()) return;
     if (busy) stage.current?.skip(); else if (results.length) putAway();
+    else if (stage.current?.hits(e)) game.turn(1);
   };
   useEffect(() => {
     if (results.length === 0) return;
@@ -110,18 +120,25 @@ export default function Machine({ combo, type, game }: {
     combo.currency.id === 'dual' && `${num(state.paid)} paid coins`,
   ].filter(Boolean).join(', ');
   const broke = !game.can(1);
+  const more = combo.currency.id === 'tickets' ? 'Add 50 tickets' : combo.currency.id === 'dual' ? 'Buy 16,000 paid coins' : 'Add 16,000 coins';
 
   return (
-    <section className="stage" aria-label={`${type.title} machine`}>
+    <section className="stage" style={{ '--high': world.sky[0], '--low': world.sky[2], '--ground': world.floor[1] } as React.CSSProperties} aria-label={`${type.title} machine`}>
       <div className="scene" ref={box} onClick={onStage}>
         {view !== 'live' && <img className="still" src={machineImage(type.key)} alt={`The ${type.title} machine`} />}
-        <canvas ref={canvas} hidden={view === 'still'} aria-hidden />
+        <canvas key={losses} ref={canvas} hidden={view === 'still'} aria-hidden />
         {open && view === 'live' && results.map((r, i) => spots[i] && (
           <div key={i} className={`name r${r.rarity} ${results.length === 1 ? 'one' : ''}`} style={{ left: `${spots[i].x * 100}%`, top: `${(spots[i].y + spots[i].size * 1.05) * 100}%` }}>
             <b>{r.unit.name}</b> <span>{r.rarity}★</span>
             {reason(r) && <em>{reason(r)}</em>}
           </div>
         ))}
+        {broke && !busy && results.length === 0 && (
+          <div className="stuck" onClick={e => e.stopPropagation()}>
+            <b>{combo.currency.id === 'tickets' ? 'Out of tickets' : 'Out of coins'}</b>
+            <button className="btn nudge" onClick={game.addMoney}>{more}</button>
+          </div>
+        )}
         {open && view === 'still' && (
           <ul className="flat-results">
             {results.map((r, i) => <li key={i} className={`r${r.rarity}`}><img src={r.unit.image} alt="" /><b>{r.unit.name}</b> {r.rarity}★</li>)}
@@ -137,7 +154,7 @@ export default function Machine({ combo, type, game }: {
         <div className="purse">
           <span>{money}</span>
           <button className={broke ? 'btn nudge' : 'btn'} disabled={busy} onClick={game.addMoney}>
-            {combo.currency.id === 'tickets' ? 'Add 50 tickets' : combo.currency.id === 'dual' ? 'Buy 16,000 paid coins' : 'Add 16,000 coins'}
+            {more}
           </button>
         </div>
       </div>

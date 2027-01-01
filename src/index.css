@@ -86,10 +86,16 @@ select[data-set] { background-color: var(--gold); }
 
 /* ---- one machine ---- */
 .play { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
-.stage { position: sticky; top: 0; height: 100svh; max-height: 1100px; display: flex; flex-direction: column; margin-top: -64px; padding-top: 64px; background: linear-gradient(var(--wall) 0 calc(var(--line, 74%) - 8px), #fffbf2 0 var(--line, 74%), var(--floor) 0); }
+.stage { position: sticky; top: 0; height: 100svh; max-height: 1100px; display: flex; flex-direction: column; margin-top: -64px; padding-top: 64px; overflow: hidden; background: linear-gradient(var(--high), var(--low) 66%, var(--ground) 66%); }
 .top { position: relative; z-index: 5; }
-.scene { position: relative; flex: 1; min-height: 0; overflow: hidden; margin-top: -24px; }
-.scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+.scene { position: relative; flex: 1; min-height: 0; margin-top: -24px; }
+/* As tall as the whole stage: 40px of menu above the scene, the buttons below it. */
+.scene canvas { position: absolute; inset: -40px 0 auto; width: 100%; height: min(100svh, 1100px); touch-action: pan-y; }
+/* Over a world, lettering sits on paper. */
+body:has(.stage) .brand { background: var(--paper); border-radius: 99px; padding: 5px 16px; margin-left: -12px; }
+.stuck { position: absolute; z-index: 2; left: 50%; top: 42%; transform: translate(-50%, -50%); display: grid; gap: 10px; justify-items: center; background: var(--paper); border: 2px solid var(--ink); border-radius: 22px; padding: 16px 20px; white-space: nowrap; }
+.stuck b { font: 400 22px "Dela Gothic One", sans-serif; }
+[data-night] .name { color: #fff; } [data-night] .name em, [data-night] .name span { color: #ffffffcc; } [data-night] .name.r4 > span:first-of-type { color: #d3bfff; } [data-night] .name.r5 span { color: var(--ink); }
 .scene canvas[hidden] { display: none; }
 .still { position: absolute; inset: 4% 0 3%; height: 93%; margin: auto; object-fit: contain; }
 .name { position: absolute; transform: translateX(-50%); text-align: center; line-height: 1.2; font-size: 15px; pointer-events: none; width: max-content; max-width: 30%; animation: rise .25s both; }
@@ -106,9 +112,9 @@ select[data-set] { background-color: var(--gold); }
 .turns { display: flex; gap: 12px; }
 .turns .btn { min-height: 56px; font-size: 18px; padding-inline: 22px; }
 .turns span { background: #ffffff2b; border-radius: 99px; padding: 3px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
-.purse { display: flex; align-items: center; gap: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.purse { display: flex; align-items: center; gap: 14px; background: var(--paper); border-radius: 99px; padding: 4px 4px 4px 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-.panel { background: var(--paper); padding: clamp(20px, 2.6vw, 44px); display: grid; gap: 36px; align-content: start; border-radius: 28px 0 0 0; min-height: calc(100svh - 64px); }
+.panel { background: var(--paper); padding: clamp(20px, 2.6vw, 44px); padding-top: 88px; margin-top: -64px; display: grid; gap: 36px; align-content: start; min-height: 100svh; }
 .panel h1 { font-size: clamp(30px, 3.2vw, 44px); }
 .panel h2 { font-size: 22px; margin-bottom: 10px; }
 .lead { font-size: 17px; margin-top: -22px; max-width: 60ch; }
@@ -183,8 +189,11 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
 @media (max-width: 860px) {
   .play { display: block; }
   .stage { position: relative; height: calc(100svh - 24px); min-height: 520px; max-height: 860px; }
-  .panel { border-radius: 28px 28px 0 0; margin-top: -4px; position: relative; }
-  .purse { flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
+  .panel { border-radius: 28px 28px 0 0; margin-top: -24px; padding-top: 28px; position: relative; min-height: 0; }
+  body:has(.stage) .top nav { background: var(--paper); border-radius: 99px; }
+  .scene canvas { height: calc(100svh - 24px); min-height: 520px; max-height: 860px; }
+  .controls { padding-bottom: 38px; }
+  .purse { justify-content: center; }
   .name.one { font-size: 24px; } .name.one b { font-size: 32px; }
 }
 @media (max-width: 560px) {
@@ -199,7 +208,8 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   .shelf { min-height: 92px; } .intro p { font-size: 16px; }
   .aisle ul { grid-template-columns: 1fr 1fr; }
   .turns { gap: 8px; width: 100%; } .turns .btn { flex: 1; padding-inline: 8px; font-size: 16px; flex-direction: column; gap: 3px; min-height: 64px; }
-  .controls { padding: 8px 12px 16px; }
+  .controls { padding: 8px 12px 38px; }
+  .purse { font-size: 14px; gap: 10px; }
   .name { font-size: 13px; }
   .steps li { font-size: 13px; padding: 6px 4px; }
   .mini { width: 76px; }

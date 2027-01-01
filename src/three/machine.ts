@@ -7,6 +7,7 @@ import { Capsule, CapsuleCrowd } from './capsule';
 import { Pile, type Room } from './pile';
 import { paintPlate } from './sign';
 import { buildToy } from './toys';
+import type { Filling } from './worlds';
 
 export interface MachineSpec {
   dist: DistId;
@@ -14,6 +15,9 @@ export interface MachineSpec {
   sign: THREE.Texture;
   /** Capsules behind the glass. */
   count: number;
+  /** What is in the capsules, and the colour of the lamp inside the glass. */
+  filling?: Filling;
+  lamp?: string;
 }
 
 function seeded(seed: number): () => number {
@@ -63,11 +67,12 @@ export class Machine {
       ? { kind: 'ball', x: 1.08, y: 1.08, z: 1.08, floor: bodyH + 0.16 }
       : { kind: 'box', x: W / 2 - 0.14, y: glassH / 2, z: D / 2 - 0.14, floor: bodyH + 0.06 };
     this.pile = new Pile(spec.count, r, room, this.random);
-    this.crowd = new CapsuleCrowd(Math.max(spec.count, 90), theme.capsules, spec.count);
+    this.crowd = new CapsuleCrowd(Math.max(spec.count, 90), theme.capsules, spec.count, spec.filling);
     this.group.add(this.crowd.group);
     this.sync();
 
     this.top = round ? this.buildRound(bodyH) : this.buildBoxy(bodyH, glassH);
+    this.buildLamp(round ? bodyH + 2.18 : bodyH + 0.02 + glassH, round);
     this.buildFront(round ? 1.02 : D / 2, bodyH);
     if (dist === 'step_up') this.buildStairs(bodyH + glassH + 0.34);
     if (dist === 'preview') this.buildWindow(bodyH);
@@ -106,6 +111,17 @@ export class Machine {
     if (raised) for (const x of [-0.85, 0.85]) this.add(new THREE.CylinderGeometry(0.045, 0.045, raised + 0.2, 16), this.metal, x, roof + raised / 2, z);
     this.board(W - 0.12, signH, roof + raised + signH / 2 + 0.03, z, sign);
     return roof + raised + signH + 0.1;
+  }
+
+  /** A lamp under the lid that lights the capsules. */
+  private buildLamp(y: number, round: boolean): void {
+    const color = this.spec.lamp ?? '#fff3dc';
+    const glow = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+    if (round) this.add(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 32), glow, 0, y - 0.03, 0);
+    else for (const z of [-0.7, 0.7]) this.add(this.block(W - 0.5, 0.06, 0.1, 0.03), glow, 0, y, z);
+    const lamp = new THREE.PointLight(color, 5, 3.4, 1.6);
+    lamp.position.set(0, y - 0.25, 0.15);
+    this.group.add(lamp);
   }
 
   private board(w: number, h: number, y: number, z: number, map: THREE.Texture): void {

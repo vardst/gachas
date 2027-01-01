@@ -5,9 +5,11 @@ import type { PullResult } from '../engine/types';
 import { play } from '../lib/sound';
 import { frame } from './camera';
 import { Capsule } from './capsule';
-import { addLight, setUpRenderer } from './light';
+import { Kit } from './kit';
+import { addGlow, addLight, setUpRenderer } from './light';
 import { capsuleColor, Machine, type MachineSpec } from './machine';
 import { buildToy, forgetToys } from './toys';
+import type { World } from './worlds';
 
 /** Where a revealed toy stands, as shares of the stage. */
 export interface Spot { x: number; y: number; size: number }
@@ -25,16 +27,18 @@ interface Shown { toy: THREE.Group; capsule: Capsule; spot: THREE.Vector3; size:
 
 const TAU = Math.PI * 2;
 const NEAR = 7;
-/** How far behind the machine the wall stands. */
-const BACK = 1.5;
+/** Seconds between two pictures of the world while nobody touches the machine. */
+const IDLE = 1 / 30;
 
 export interface StageOptions {
   spec: MachineSpec;
   theme: Theme;
-  wall: string;
+  world: World;
   reduced: boolean;
   /** The visitor turned the crank by hand. */
   onCrank: () => boolean;
+  /** The browser took the 3D away, so this stage is of no more use. */
+  onLost: () => void;
 }
 
 export class Stage {
@@ -45,6 +49,7 @@ export class Stage {
   private readonly show = new THREE.Group();
   private readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly rays: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>;
+  private readonly kit = new Kit();
   private readonly canvas: HTMLCanvasElement;
   private readonly opt: StageOptions;
   private readonly dropLight: () => void;
@@ -57,6 +62,13 @@ export class Stage {
   private dirty = true;
   private dead = false;
   private aspect = 1;
+  /** Seconds the world has been moving, and since it was last drawn. */
+  private age = 0;
+  private since = 0;
+  private guard = 0;
+  /** Slow pictures in a row, and how far the quality has been turned down for them. */
+  private late = 0;
+  private thrift = 0;
   private clicks = 0;
   private grab: { angle: number; turned: number; id: number } | null = null;
   private moved = false;
@@ -69,21 +81,15 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement, opt: StageOptions) {
     this.canvas = canvas;
     this.opt = opt;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     setUpRenderer(this.renderer);
     this.dropLight = addLight(this.scene, this.renderer);
     this.machine = new Machine(opt.spec);
     this.scene.add(this.machine.group, this.cam);
     this.cam.add(this.show);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 12 + BACK), new THREE.ShadowMaterial({ opacity: 0.22 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.z = 6 - BACK / 2;
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 14), new THREE.ShadowMaterial({ opacity: 0.13 }));
-    wall.position.set(0, 7, -BACK);
-    ground.receiveShadow = wall.receiveShadow = true;
-    this.scene.add(ground, wall);
+    this.buildWorld(opt.world);
 
-    this.veil = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: opt.wall, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
+    this.veil = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: opt.world.veil, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
     this.veil.position.z = -NEAR - 1.6;
     this.veil.renderOrder = 10;
     this.veil.visible = false;
@@ -102,6 +108,9 @@ export class Stage {
     this.show.add(this.veil, this.rays);
     this.show.traverse(o => { o.frustumCulled = false; });
 
+    // The machine casts the shadows, and it only moves when it is played.
+    this.renderer.shadowMap.autoUpdate = false;
+    canvas.addEventListener('webglcontextlost', this.onLost);
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('touchstart', this.onTouch, { passive: false });
     canvas.addEventListener('pointermove', this.onMove);
@@ -112,20 +121,56 @@ export class Stage {
     this.raf = requestAnimationFrame(this.tick);
   }
 
-  resize(w: number, h: number): void {
-    if (!w || !h) return;
-    this.aspect = w / h;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  private buildWorld(world: World): void {
+    const { kit, scene } = this;
+    const [high, mid, low] = world.sky;
+    scene.add(kit.group);
+    scene.background = new THREE.Color(low);
+    scene.fog = new THREE.Fog(low, 20, 44);
+    kit.picture(90, 36, [0, 12, -24], [1280, 512], (x, w, h) => {
+      const g = x.createLinearGradient(0, h * 0.3, 0, h * 0.84);
+      g.addColorStop(0, high); g.addColorStop(0.55, mid); g.addColorStop(1, low);
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+      const px = (u: number) => w / 2 + (u / 90) * w, py = (v: number) => h - ((v + 6) / 36) * h;
+      if (world.stars) for (let i = 0; i < 420; i++) { x.fillStyle = `rgba(255,255,255,${0.25 + ((i * 37) % 70) / 100})`; const r = 0.5 + ((i * 13) % 10) / 9; x.fillRect((i * 7919) % w, ((i * 4729) % 1000) / 1000 * h * 0.74, r, r); }
+      if (world.disc) {
+        const [color, u, v, r] = world.disc, size = (r / 36) * h;
+        const halo = x.createRadialGradient(px(u), py(v), size * 0.8, px(u), py(v), size * 3.2);
+        halo.addColorStop(0, `${color}88`); halo.addColorStop(1, `${color}00`);
+        x.fillStyle = halo; x.fillRect(0, 0, w, h);
+        x.fillStyle = color; x.beginPath(); x.arc(px(u), py(v), size, 0, TAU); x.fill();
+      }
+    });
+    const [pattern, a, b, tile] = world.floor;
+    kit.sheet(pattern, a, b, 60, 40, tile, [0, 0, -8], [-Math.PI / 2, 0, 0], 0.75);
+    world.build(kit);
+    kit.tick(0);
+    addGlow(scene, world.glow[0], world.glow[1], !!world.night);
+  }
+
+  /**
+   * The canvas is `w` by `h`; the machine fills only the part from `top` down for `inner` pixels.
+   * The world goes on above and below it, under the menu and the buttons.
+   */
+  resize(w: number, h: number, top = 0, inner = h): void {
+    if (!w || !h || !inner) return;
+    this.aspect = w / inner;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 1, 0.75, 0.6][this.thrift]));
     this.renderer.setSize(w, h, false);
     frame(this.cam, this.machine.top, 3.5, this.aspect, 1.1);
+    this.cam.setViewOffset(w, inner, 0, -top, w, h);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = this.cam.position.z + 4; fog.far = this.cam.position.z + 34;
     this.layout();
     this.wake();
   }
   destroy(): void {
     this.dead = true;
     cancelAnimationFrame(this.raf);
+    window.clearInterval(this.guard);
     this.finishAll();
     const c = this.canvas;
+    c.removeEventListener('webglcontextlost', this.onLost);
     c.removeEventListener('pointerdown', this.onDown);
     c.removeEventListener('touchstart', this.onTouch);
     c.removeEventListener('pointermove', this.onMove);
@@ -134,6 +179,7 @@ export class Stage {
     c.removeEventListener('pointerleave', this.onLeave);
     document.removeEventListener('visibilitychange', this.onVisible);
     this.dropLight();
+    this.kit.dispose();
     forgetToys();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
@@ -148,6 +194,17 @@ export class Stage {
   async play(results: PullResult[], left: number | null, after: () => void): Promise<Spot[]> {
     this.busy = true;
     this.speed = 1;
+    // A hidden or overloaded tab draws nothing. The turn must still come to its end.
+    window.clearInterval(this.guard);
+    this.guard = window.setInterval(() => { if (performance.now() - this.last > 900) this.advance(0.5); }, 500);
+    try { return await this.run(results, left, after); } finally {
+      window.clearInterval(this.guard);
+      this.speed = 1;
+      this.busy = false;
+      this.wake();
+    }
+  }
+  private async run(results: PullResult[], left: number | null, after: () => void): Promise<Spot[]> {
     await this.clear();
     const ten = results.length > 1;
     const crank = this.machine.crank;
@@ -187,9 +244,6 @@ export class Stage {
       await Promise.all(fly);
       await Promise.all(results.map((r, i) => this.open(this.shown[i], r, ten ? i * 0.11 : 0, ten)));
     }
-    this.speed = 1;
-    this.busy = false;
-    this.wake();
     return spots.map(p => this.toShare(p, this.sizeFor(results.length)));
   }
 
@@ -348,8 +402,6 @@ export class Stage {
     this.shown.forEach((s, i) => { s.spot.copy(spots[i]); s.size = size; s.toy.position.copy(spots[i]); s.toy.scale.setScalar(size); });
     this.rays.position.x = spots[0].x; this.rays.position.y = spots[0].y;
   }
-  /** Height of the line where wall and floor meet, as a share of the stage. */
-  horizon(): number { return (1 - new THREE.Vector3(0, 0, -BACK).project(this.cam).y) / 2; }
   spots(): Spot[] { const n = this.shown.length; return this.grid(n).map(p => this.toShare(p, this.sizeFor(n))); }
 
   // ---- time ----
@@ -363,20 +415,12 @@ export class Stage {
 
   private readonly tick = (now: number): void => {
     this.raf = requestAnimationFrame(this.tick);
-    const dt = Math.min(0.05, (now - this.last) / 1000 || 0);
+    const gap = Math.min(0.25, (now - this.last) / 1000 || 0);
+    // The heap needs small steps, but a turn takes the same time on every computer.
+    const dt = Math.min(0.05, gap);
     this.last = now;
-    const fast = dt * this.speed;
-    if (this.tweens.length) {
-      const done: Tween[] = [];
-      for (const t of this.tweens) {
-        t.t += fast;
-        t.run(t.ease(Math.min(1, t.t / t.time)));
-        if (t.t >= t.time) done.push(t);
-      }
-      this.tweens = this.tweens.filter(t => !done.includes(t));
-      done.forEach(t => t.done());
-      this.dirty = true;
-    }
+    this.ease(gap);
+    this.advance(gap * this.speed);
     if (this.machine.update(dt)) this.dirty = true;
     for (const b of this.bits) {
       b.life += dt;
@@ -398,8 +442,35 @@ export class Stage {
       this.machine.group.rotation.y = this.look;
       this.dirty = true;
     }
-    if (this.dirty) { this.dirty = false; this.renderer.render(this.scene, this.cam); }
+    this.since += dt;
+    const still = this.opt.reduced || this.thrift === 3 || (this.shown.length > 0 && !this.busy);
+    if (!still && (this.dirty || this.since >= IDLE)) { this.age += this.since; this.kit.tick(this.age); }
+    if (this.dirty || (!still && this.since >= IDLE)) {
+      if (this.dirty) this.renderer.shadowMap.needsUpdate = true;
+      this.since = 0;
+      this.dirty = false;
+      this.renderer.render(this.scene, this.cam);
+    }
   };
+  /** A computer that cannot keep up gets a coarser picture, then a world that holds still. */
+  private ease(gap: number): void {
+    this.late = gap > 0.045 ? this.late + 1 : Math.max(0, this.late - 1);
+    if (this.late < 15 || this.thrift === 3) return;
+    this.late = 0;
+    this.thrift++;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 1, 0.75, 0.6][this.thrift]));
+    this.wake();
+  }
+  /** Move every running animation on by `dt` seconds. */
+  private advance(dt: number): void {
+    if (!this.tweens.length) return;
+    const now = this.tweens;
+    for (const t of now) { t.t += dt; t.run(t.ease(Math.min(1, t.t / t.time))); }
+    this.tweens = this.tweens.filter(t => t.t < t.time);
+    now.forEach(t => { if (t.t >= t.time) t.done(); });
+    this.dirty = true;
+  }
+  private readonly onLost = (e: Event): void => { e.preventDefault(); if (!this.dead) this.opt.onLost(); };
   private readonly onVisible = (): void => { this.last = performance.now(); this.wake(); };
 
   // ---- hands on the crank ----
@@ -414,6 +485,14 @@ export class Stage {
     const r = Math.hypot(edge.x - c.x, edge.y - c.y);
     const dx = e.clientX - c.x, dy = e.clientY - c.y;
     return { angle: Math.atan2(dy, dx), near: Math.hypot(dx, dy) < Math.max(r * 1.15, 30) };
+  }
+  /** Is this point on the machine? A click anywhere on it buys a turn. */
+  hits(e: { clientX: number; clientY: number }): boolean {
+    const box = this.canvas.getBoundingClientRect();
+    const at = (x: number, y: number) => new THREE.Vector3(x, y, 1).project(this.cam);
+    const a = at(-1.35, 0), b = at(1.35, this.machine.top);
+    const x = ((e.clientX - box.left) / box.width) * 2 - 1, y = 1 - ((e.clientY - box.top) / box.height) * 2;
+    return x > a.x && x < b.x && y > a.y && y < b.y;
   }
   /** A finger on the crank turns it; anywhere else it scrolls the page. */
   private readonly onTouch = (e: TouchEvent): void => {
@@ -452,7 +531,7 @@ export class Stage {
     if (e.pointerType === 'mouse') {
       const box = this.canvas.getBoundingClientRect();
       if (!this.opt.reduced) this.lookTo = ((e.clientX - box.left) / box.width - 0.5) * 0.32;
-      this.canvas.style.cursor = this.busy || this.shown.length ? 'pointer' : this.crankAngle(e).near ? 'grab' : '';
+      this.canvas.style.cursor = this.busy || this.shown.length ? 'pointer' : this.crankAngle(e).near ? 'grab' : this.hits(e) ? 'pointer' : '';
     }
   };
   private readonly onUp = (e: PointerEvent): void => {

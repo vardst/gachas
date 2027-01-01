@@ -10,6 +10,7 @@ import { HEAP, Machine } from './machine';
 import { loadFonts, loadToyImage, paintSign } from './sign';
 import { addLight, setUpRenderer } from './light';
 import { buildToy } from './toys';
+import { worldFor } from './worlds';
 
 declare global { interface Window { shootToy: (id: string) => string; toyIds: string[]; shootMachine: (key: string, w?: number, h?: number) => Promise<string>; machineIds: string[]; ready: boolean } }
 
@@ -41,9 +42,10 @@ window.shootMachine = async (key, w = 440, h = 680) => {
   const type = ALL_TYPES[key];
   const { lines, toys } = signFor(type);
   const theme = themeFor(key);
+  const world = worldFor(key);
   const dist = combosForType(key)[0].dist.id;
   const sign = paintSign(lines, theme, await Promise.all(toys.map(loadToyImage)));
-  const m = new Machine({ dist, theme, sign, count: HEAP[dist] });
+  const m = new Machine({ dist, theme, sign, count: HEAP[dist], filling: world.filling, lamp: world.glow[2] });
   if (dist === 'preview') m.setSlots(['glint', 'mote', 'aria'], [4, 3, 5]);
   if (dist === 'wishlist') m.setSlots(['kestrel', 'nocturne', 'tessera']);
   m.group.rotation.y = -0.3;
