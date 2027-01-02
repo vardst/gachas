@@ -13,6 +13,8 @@ import { Cabinet } from './cabinet';
 import { setTable, type TableTop } from './table';
 import { buildToy, forgetToys, loadToy } from './toys';
 
+/** A part of the picture that is free for the toys, in pixels from its top left corner. */
+export interface Area { x: number; y: number; w: number; h: number }
 /** Where a revealed toy stands, as shares of the stage. */
 export interface Spot { x: number; y: number; size: number }
 
@@ -71,9 +73,11 @@ export class Stage {
   private clicks = 0;
   private grab: { angle: number; turned: number; id: number } | null = null;
   private moved = false;
-  /** Where across the picture the machine stands, and the share of it that toys may use. */
+  /** Where across the picture the machine stands. */
   private at = 0.5;
-  private room = 1;
+  /** The height of its part in pixels, and the free places around the lettering by their middles. */
+  private inner = 1;
+  private free: Area[] = [];
   private readonly collection: Cabinet;
   private owned: string[] = [];
   busy = false;
@@ -130,19 +134,24 @@ export class Stage {
   /**
    * The canvas is `w` by `h`; the machine fills only the part from `top` down for `inner` pixels.
    * The room goes on above and below it, under the menu and the buttons. `at` is where across the
-   * picture the machine stands, and `room` the share of the width that is free around it.
+   * picture the machine stands. `free` lists the places where the toys that come out may stand;
+   * without any, the machine stands behind its cabinet and the toys fill its part of the picture.
    */
-  resize(w: number, h: number, top = 0, inner = h, at = 0.5, room = 1, clear = 0): void {
+  resize(w: number, h: number, top: number, inner: number, at: number, clear: number, free: Area[]): void {
     if (!w || !h || !inner) return;
     this.at = at;
-    this.room = room;
-    this.aspect = (w * room) / inner;
-    const front = room === 1;
+    this.aspect = w / inner;
+    this.inner = inner;
+    const front = free.length === 0;
+    // From pixels to the space the toys stand in, where the middle of the machine's part is zero.
+    const u = this.viewH() / inner;
+    this.free = free.map(a => ({ x: (a.x + a.w / 2 - at * w) * u, y: (top + inner / 2 - a.y - a.h / 2) * u, w: a.w * u, h: a.h * u }));
     this.collection.arrange(front);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 1, 0.75, 0.6][this.thrift]));
     this.renderer.setSize(w, h, false);
     this.develop.resize();
-    frameTable(this.cam, this.machine.top, w / inner, front, at, clear / inner);
+    const around = new THREE.Box3().setFromObject(this.collection.group);
+    frameTable(this.cam, this.machine.top, w / inner, front, at, clear / inner, new THREE.Vector3(around.min.x, 0, around.max.z));
     this.cam.setViewOffset(w, inner, (0.5 - at) * w, -top, w, h);
     // On a narrow screen the cabinet stands well in front of the machine, and both must be sharp.
     this.develop.lens = front ? 0.05 : 0.23;
@@ -214,7 +223,7 @@ export class Stage {
     after();
 
     await here;
-    const spots = this.grid(results.length);
+    const { at: spots, size } = this.plan(results.length);
     this.shown = results.map((r, i) => {
       const capsule = new Capsule(capsuleColor(r.rarity, this.opt.theme.capsules, r.unit.name.length + i), r.rarity === 5);
       const toy = buildToy(r.unit.id);
@@ -223,7 +232,7 @@ export class Stage {
       capsule.lid.traverse(m => { m.renderOrder = 13; });
       capsule.group.visible = false;
       this.show.add(capsule.group, toy);
-      return { toy, capsule, spot: spots[i], size: this.sizeFor(results.length) };
+      return { toy, capsule, spot: spots[i], size };
     });
     if (this.opt.reduced) {
       this.veil.visible = true;
@@ -235,7 +244,7 @@ export class Stage {
       await Promise.all(fly);
       await Promise.all(results.map((r, i) => this.open(this.shown[i], r, ten ? i * 0.11 : 0, ten)));
     }
-    return spots.map(p => this.toShare(p, this.sizeFor(results.length)));
+    return this.spots();
   }
 
   /** Put the toys away and show the machine again. */
@@ -416,37 +425,38 @@ export class Stage {
   // ---- where the toys stand ----
 
   private viewH(): number { return 2 * NEAR * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)); }
-  private cols(n: number): number { return n === 1 ? 1 : this.aspect > 1.25 ? 5 : this.aspect > 0.72 ? 4 : 3; }
-  private cell(n: number): { w: number; h: number; rows: number; cols: number } {
-    const H = this.viewH(), cols = this.cols(n), rows = Math.ceil(n / cols);
-    return { w: (H * this.aspect * 0.96) / cols, h: (H * 0.9) / rows, rows, cols };
-  }
-  private sizeFor(n: number): number {
-    const { w, h } = this.cell(n);
-    return n === 1 ? Math.min(w * 0.3, h * 0.24) : Math.min(w * 0.36, h * 0.3);
-  }
-  private grid(n: number): THREE.Vector3[] {
-    const { w, h, rows, cols } = this.cell(n);
-    return Array.from({ length: n }, (_, i) => {
-      const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols);
-      const x = ((i % cols) - (inRow - 1) / 2) * w;
-      const y = n === 1 ? h * 0.06 : ((rows - 1) / 2 - row) * h + h * 0.08;
-      return new THREE.Vector3(x, y, -NEAR);
-    });
+  /** The places for `n` toys: of the free areas, the one where they can be largest. */
+  private plan(n: number): { size: number; at: THREE.Vector3[] } {
+    const H = this.viewH();
+    if (!this.free.length) {
+      const cols = n === 1 ? 1 : this.aspect > 1.25 ? 5 : this.aspect > 0.72 ? 4 : 3;
+      const rows = Math.ceil(n / cols), w = (H * this.aspect * 0.96) / cols, h = (H * 0.9) / rows;
+      return n === 1 ? { size: Math.min(w * 0.3, h * 0.24), at: rowsOf(n, cols, 0, h * 0.06, w, h) }
+        : { size: Math.min(w * 0.36, h * 0.3), at: rowsOf(n, cols, 0, h * 0.08, w, h) };
+    }
+    // The name under a toy has a fixed size on the screen.
+    const label = ((n === 1 ? 110 : 44) * H) / this.inner;
+    let best = { size: 0, at: [] as THREE.Vector3[] };
+    for (const a of this.free) for (const cols of n === 1 ? [1] : [5, 2]) {
+      const rows = Math.ceil(n / cols), w = a.w / cols, h = a.h / rows;
+      const size = Math.min(w * (n === 1 ? 0.3 : 0.36), (h - label) * (n === 1 ? 0.3 : 0.42));
+      if (size > best.size) best = { size, at: rowsOf(n, cols, a.x, a.y + label / 2, w, h) };
+    }
+    return best;
   }
   private toShare(p: THREE.Vector3, size: number): Spot {
-    const H = this.viewH(), W = (H * this.aspect) / this.room;
+    const H = this.viewH(), W = H * this.aspect;
     return { x: this.at + p.x / W, y: 0.5 - p.y / H, size: size / H };
   }
   /** New places for the toys on show, after the stage changed shape. */
   private layout(): void {
     const n = this.shown.length;
     if (!n || this.busy) return;
-    const spots = this.grid(n), size = this.sizeFor(n);
+    const { at: spots, size } = this.plan(n);
     this.shown.forEach((s, i) => { s.spot.copy(spots[i]); s.size = size; s.toy.position.copy(spots[i]); s.toy.scale.setScalar(size); });
     this.rays.position.x = spots[0].x; this.rays.position.y = spots[0].y;
   }
-  spots(): Spot[] { const n = this.shown.length; return this.grid(n).map(p => this.toShare(p, this.sizeFor(n))); }
+  spots(): Spot[] { const n = this.shown.length; if (!n) return []; const { at, size } = this.plan(n); return at.map(p => this.toShare(p, size)); }
 
   // ---- time ----
 
@@ -587,3 +597,12 @@ export class Stage {
 }
 
 const scrap = new THREE.PlaneGeometry(1, 0.6);
+
+/** Places in rows around a middle, each row centred. */
+function rowsOf(n: number, cols: number, x: number, y: number, w: number, h: number): THREE.Vector3[] {
+  const rows = Math.ceil(n / cols);
+  return Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols);
+    return new THREE.Vector3(x + ((i % cols) - (inRow - 1) / 2) * w, y + ((rows - 1) / 2 - row) * h, -NEAR);
+  });
+}

@@ -33,9 +33,16 @@ function dress(stage: Stage, combo: Combo, s: EngineState): void {
  * on a narrow one it keeps to the gap between the title and the buttons.
  */
 function fit(stage: Stage, el: HTMLElement): void {
-  const wide = el.clientWidth > 860;
-  const words = el.parentElement!.querySelector<HTMLElement>('.controls')!;
-  stage.resize(el.clientWidth, el.parentElement!.clientHeight, el.offsetTop, el.clientHeight, wide ? 0.685 : 0.5, wide ? 0.63 : 1, wide ? words.offsetTop + words.offsetHeight + 8 : 0);
+  const all = el.parentElement!, w = el.clientWidth;
+  if (w <= 860) { stage.resize(w, all.clientHeight, el.offsetTop, el.clientHeight, 0.5, 0, []); return; }
+  const words = all.querySelector<HTMLElement>('.controls')!, turns = all.querySelector<HTMLElement>('.turns')!;
+  const low = words.offsetTop + words.offsetHeight + 8, end = all.querySelector<HTMLElement>('.place')!.offsetTop;
+  const side = words.offsetLeft + turns.offsetWidth + 16, edge = w * 0.03;
+  // The toys that come out stand under the lettering or right of it, never on it.
+  stage.resize(w, all.clientHeight, el.offsetTop, el.clientHeight, 0.685, low, [
+    { x: edge, y: low, w: w - 2 * edge, h: end - low },
+    { x: side, y: 72, w: w - edge - side, h: end - 72 },
+  ]);
 }
 
 export default function Machine({ combo, type, game, nerd, flip }: {
