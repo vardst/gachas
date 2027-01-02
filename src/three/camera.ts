@@ -40,15 +40,3 @@ export function frameTable(cam: THREE.PerspectiveCamera, top: number, aspect: nu
     high += 0.25;
   }
 }
-
-/** Close to the cabinet on a narrow screen: all of its width, from a little above. */
-export function frameCabinet(cam: THREE.PerspectiveCamera, aspect: number, around: THREE.Box3): void {
-  cam.clearViewOffset();
-  cam.aspect = aspect;
-  const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), size = around.getSize(new THREE.Vector3()), mid = around.getCenter(new THREE.Vector3());
-  const dist = Math.max((size.x * 1.06) / 2 / t / aspect, (size.y * 1.2) / 2 / t) + size.z / 2;
-  cam.position.set(mid.x, mid.y + dist * 0.16, mid.z + dist);
-  cam.lookAt(mid);
-  cam.updateProjectionMatrix();
-  cam.updateMatrixWorld();
-}
