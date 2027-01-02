@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Theme } from '../data/themes';
 import type { PullResult } from '../engine/types';
 import { play } from '../lib/sound';
-import { frameTable } from './camera';
+import { frameCabinet, frameTable } from './camera';
 import { Capsule } from './capsule';
 import { Develop } from './develop';
 import { Kit } from './kit';
@@ -81,6 +81,9 @@ export class Stage {
   private readonly collection: Cabinet;
   private owned: string[] = [];
   busy = false;
+  /** On a narrow screen the camera can go up to the cabinet. */
+  near = false;
+  private shape: Parameters<Stage['resize']> | null = null;
   /** True when the click that is about to arrive only ends a turn of the crank. */
   private tail = false;
 
@@ -139,6 +142,7 @@ export class Stage {
    */
   resize(w: number, h: number, top: number, inner: number, at: number, clear: number, free: Area[]): void {
     if (!w || !h || !inner) return;
+    this.shape = [w, h, top, inner, at, clear, free];
     this.at = at;
     this.aspect = w / inner;
     this.inner = inner;
@@ -151,11 +155,13 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     this.develop.resize();
     const around = new THREE.Box3().setFromObject(this.collection.group);
-    frameTable(this.cam, this.machine.top, w / inner, front, at, clear / inner, new THREE.Vector3(around.min.x, 0, around.max.z));
+    if (!front) this.near = false;
+    if (this.near) frameCabinet(this.cam, w / inner, around);
+    else frameTable(this.cam, this.machine.top, w / inner, front, at, clear / inner, new THREE.Vector3(around.min.x, 0, around.max.z));
     this.cam.setViewOffset(w, inner, (0.5 - at) * w, -top, w, h);
     // On a narrow screen the cabinet stands well in front of the machine, and both must be sharp.
     this.develop.lens = front ? 0.05 : 0.23;
-    this.develop.focus = this.cam.position.distanceTo(new THREE.Vector3(0, this.machine.top / 2, front ? 3 : 0.7));
+    this.develop.focus = this.cam.position.distanceTo(this.near ? around.getCenter(new THREE.Vector3()) : new THREE.Vector3(0, this.machine.top / 2, front ? 3 : 0.7));
     this.layout();
     this.wake();
   }
@@ -203,6 +209,7 @@ export class Stage {
   private async run(results: PullResult[], left: number | null, after: () => void): Promise<Spot[]> {
     const here = Promise.all(results.map(r => loadToy(r.unit.id)));
     await this.clear();
+    await this.approach(false);
     const ten = results.length > 1;
     const crank = this.machine.crank;
     if (!this.opt.reduced && !results[0].sparkRedeemed && !results[0].shardCraft) {
@@ -294,7 +301,7 @@ export class Stage {
   toyAt(e: { clientX: number; clientY: number }): { id: string; x: number; y: number } | null {
     if (this.busy || this.shown.length) return null;
     const box = this.canvas.getBoundingClientRect();
-    let best: { id: string; x: number; y: number } | null = null, near = 1;
+    let best: { id: string; x: number; y: number } | null = null, near = this.near ? 1.5 : 1;
     for (const id of this.collection.ids()) {
       const { at, size } = this.collection.spot(id);
       const px = (v: THREE.Vector3) => { const p = v.project(this.cam); return { x: ((p.x + 1) / 2) * box.width, y: ((1 - p.y) / 2) * box.height }; };
@@ -304,6 +311,24 @@ export class Stage {
       if (d < near) { near = d; best = { id, x: c.x / box.width, y: up.y / box.height }; }
     }
     return best;
+  }
+  /** Is this point on the cabinet, as it stands in front of the machine on a narrow screen? */
+  onCabinet(e: { clientX: number; clientY: number }): boolean {
+    if (!this.shape || this.shape[6].length || this.busy || this.shown.length) return false;
+    const box = this.canvas.getBoundingClientRect(), around = new THREE.Box3().setFromObject(this.collection.group);
+    const a = new THREE.Vector3(around.min.x, around.min.y, around.max.z).project(this.cam), b = new THREE.Vector3(around.max.x, around.max.y, around.min.z).project(this.cam);
+    const x = ((e.clientX - box.left) / box.width) * 2 - 1, y = 1 - ((e.clientY - box.top) / box.height) * 2;
+    return x > a.x && x < b.x + (b.x - a.x) * 0.05 && y > a.y && y < b.y;
+  }
+  /** Go up to the cabinet, or back to where all of the machine is in the picture. */
+  async approach(near: boolean): Promise<void> {
+    if (near === this.near || !this.shape) return;
+    const { cam } = this, p0 = cam.position.clone(), q0 = cam.quaternion.clone();
+    this.near = near;
+    this.resize(...this.shape);
+    if (this.opt.reduced) return;
+    const p1 = cam.position.clone(), q1 = cam.quaternion.clone();
+    await this.tween(0.5, k => { cam.position.lerpVectors(p0, p1, k); cam.quaternion.slerpQuaternions(q0, q1, k); cam.updateMatrixWorld(); }, inOut);
   }
   /** A toy that is touched jumps. */
   hop(id: string): void {
@@ -547,13 +572,14 @@ export class Stage {
   }
   /** A finger on the crank turns it; anywhere else it scrolls the page. */
   private readonly onTouch = (e: TouchEvent): void => {
-    if (!this.busy && !this.shown.length && this.crankAngle(e.touches[0]).near) e.preventDefault();
+    if (!this.busy && !this.shown.length && !this.near && !this.onCabinet(e.touches[0]) && this.crankAngle(e.touches[0]).near) e.preventDefault();
   };
   /** Ask once per click whether it was meant for the crank. */
   tookClick(): boolean { const t = this.tail; this.tail = false; return t; }
   private readonly onDown = (e: PointerEvent): void => {
     this.tail = false;
-    if (this.busy || this.shown.length) return;
+    // Behind the cabinet the crank is out of reach.
+    if (this.busy || this.shown.length || this.near || this.onCabinet(e)) return;
     const { angle, near } = this.crankAngle(e);
     if (!near) return;
     this.tail = true;

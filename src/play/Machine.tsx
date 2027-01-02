@@ -125,11 +125,16 @@ export default function Machine({ combo, type, game, nerd, flip }: {
   useEffect(() => { if (stage.current && !busy) dress(stage.current, combo, state); }, [combo, state, busy]);
 
   const putAway = useCallback(() => { void stage.current?.clear(); dismiss(); }, [dismiss]);
+  const [near, setNear] = useState(false);
+  const approach = (to: boolean) => { setTold(null); setNear(to); void stage.current?.approach(to); };
   const onStage = (e: React.MouseEvent) => {
     if (stage.current?.tookClick()) return;
+    // On a phone the figures are too small to touch, so the first tap goes up to the cabinet.
+    if (!near && stage.current?.onCabinet(e)) { approach(true); return; }
     const toy = stage.current?.toyAt(e);
     if (toy) { setTold(toy); stage.current?.hop(toy.id); return; }
     setTold(null);
+    if (near) { if (!stage.current?.onCabinet(e)) approach(false); return; }
     if (busy) stage.current?.skip(); else if (results.length) putAway();
     else if (stage.current?.hits(e)) game.turn(1);
   };
@@ -143,6 +148,8 @@ export default function Machine({ combo, type, game, nerd, flip }: {
   useEffect(() => { if (!busy && results.length === 0) void stage.current?.clear(); }, [busy, results.length]);
 
   const open = results.length > 0 && !busy;
+  // A turn brings the camera back by itself.
+  if (near && busy) setNear(false);
   const money = [
     combo.currency.id === 'tickets' && `${num(state.tickets)} tickets`,
     `${num(state.coins)} coins`,
@@ -161,9 +168,10 @@ export default function Machine({ combo, type, game, nerd, flip }: {
   };
 
   return (
-    <section className={open ? 'stage opened' : 'stage'} style={{ '--wall': table.wall } as React.CSSProperties} aria-label={`${type.title} machine`}>
+    <section className={`stage${open ? ' opened' : ''}${near ? ' close' : ''}`} style={{ '--wall': table.wall } as React.CSSProperties} aria-label={`${type.title} machine`}>
       <canvas key={losses} ref={canvas} hidden={view === 'still'} aria-hidden onClick={onStage} onPointerMove={point} onPointerLeave={() => setTold(null)} />
       <button className="nerd" role="switch" aria-checked={nerd} onClick={flip}>Stats for nerds<i /></button>
+      {near && <button className="btn back" onClick={() => approach(false)}>Back to the machine</button>}
       <div className="head">
         <h1>{type.title.replace(' · ', '\u00a0· ').split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span>{w}</span></Fragment>)}</h1>
         <p>{does} {stands}</p>
