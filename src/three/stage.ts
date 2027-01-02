@@ -9,7 +9,7 @@ import { Develop } from './develop';
 import { Kit } from './kit';
 import { addDaylight, setUpRenderer } from './light';
 import { capsuleColor, Machine, type MachineSpec } from './machine';
-import { Cabinet } from './cabinet';
+import { Cabinet, type Plan } from './cabinet';
 import { setTable, type TableTop } from './table';
 import { buildToy, forgetToys, loadToy } from './toys';
 
@@ -18,17 +18,17 @@ export interface Area { x: number; y: number; w: number; h: number }
 /** Where a revealed toy stands, as shares of the stage. */
 export interface Spot { x: number; y: number; size: number }
 
-type Ease = (t: number) => number;
-const linear: Ease = t => t;
-const inOut: Ease = t => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
-const out: Ease = t => 1 - (1 - t) ** 3;
-const back: Ease = t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+export type Ease = (t: number) => number;
+export const linear: Ease = t => t;
+export const inOut: Ease = t => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+export const out: Ease = t => 1 - (1 - t) ** 3;
+export const back: Ease = t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 
 interface Tween { t: number; time: number; ease: Ease; run: (k: number) => void; done: () => void }
 interface Bit { mesh: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; life: number; max: number }
-interface Shown { toy: THREE.Group; capsule: Capsule; spot: THREE.Vector3; size: number }
+export interface Shown { toy: THREE.Group; capsule: Capsule; spot: THREE.Vector3; size: number }
 
-const TAU = Math.PI * 2;
+export const TAU = Math.PI * 2;
 const NEAR = 7;
 /** On the table a machine is turned a little, so that its side can be seen. */
 const TURN = -0.2;
@@ -37,6 +37,7 @@ export interface StageOptions {
   spec: MachineSpec;
   theme: Theme;
   table: TableTop;
+  plan?: Plan;
   reduced: boolean;
   /** The visitor turned the crank by hand. */
   onCrank: () => boolean;
@@ -46,43 +47,48 @@ export interface StageOptions {
 
 export class Stage {
   readonly machine: Machine;
-  private readonly renderer: THREE.WebGLRenderer;
-  private readonly scene = new THREE.Scene();
-  private readonly cam = new THREE.PerspectiveCamera(22, 1, 0.1, 80);
-  private readonly show = new THREE.Group();
-  private readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  private readonly rays: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>;
-  private readonly kit = new Kit();
-  private readonly canvas: HTMLCanvasElement;
-  private readonly opt: StageOptions;
-  private readonly dropLight: () => void;
-  private readonly develop: Develop;
-  private tweens: Tween[] = [];
-  private bits: Bit[] = [];
-  private shown: Shown[] = [];
-  private speed = 1;
-  private raf = 0;
-  private last = 0;
-  private dirty = true;
-  private dead = false;
-  private aspect = 1;
-  private guard = 0;
+  protected readonly renderer: THREE.WebGLRenderer;
+  protected readonly scene = new THREE.Scene();
+  protected readonly cam = new THREE.PerspectiveCamera(22, 1, 0.1, 80);
+  protected readonly show = new THREE.Group();
+  protected readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  protected readonly rays: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>;
+  protected readonly kit = new Kit();
+  protected readonly canvas: HTMLCanvasElement;
+  protected readonly opt: StageOptions;
+  protected readonly dropLight: () => void;
+  protected readonly develop: Develop;
+  protected tweens: Tween[] = [];
+  protected bits: Bit[] = [];
+  protected shown: Shown[] = [];
+  protected speed = 1;
+  protected raf = 0;
+  protected last = 0;
+  protected dirty = true;
+  protected dead = false;
+  protected aspect = 1;
+  protected guard = 0;
   /** Slow pictures in a row, and how far the quality has been turned down for them. */
-  private late = 0;
-  private thrift = 0;
-  private clicks = 0;
-  private grab: { angle: number; turned: number; id: number } | null = null;
-  private moved = false;
+  protected late = 0;
+  protected thrift = 0;
+  protected clicks = 0;
+  protected grab: { angle: number; turned: number; id: number } | null = null;
+  protected moved = false;
   /** Where across the picture the machine stands. */
-  private at = 0.5;
+  protected at = 0.5;
   /** The height of its part in pixels, and the free places around the lettering by their middles. */
-  private inner = 1;
-  private free: Area[] = [];
-  private readonly collection: Cabinet;
-  private owned: string[] = [];
+  protected inner = 1;
+  protected free: Area[] = [];
+  protected readonly collection: Cabinet;
+  protected owned: string[] = [];
   busy = false;
+  /** Keep the plain picture, also when nothing moves. */
+  protected plain = false;
+  /** How fast scraps of paper fall, and where they come to lie. */
+  protected gravity = 2.6;
+  protected floor = -Infinity;
   /** True when the click that is about to arrive only ends a turn of the crank. */
-  private tail = false;
+  protected tail = false;
 
   constructor(canvas: HTMLCanvasElement, opt: StageOptions) {
     this.canvas = canvas;
@@ -97,7 +103,7 @@ export class Stage {
     this.cam.add(this.show);
     this.machine.group.rotation.y = TURN;
     setTable(this.kit, this.scene, { top: opt.table, turn: TURN, round: opt.spec.dist === 'sugoroku', onChange: () => this.wake() });
-    this.collection = new Cabinet(this.kit, opt.theme.body, opt.theme.trim, ({ sugoroku: 0.3, preview: 0.12 } as Partial<Record<string, number>>)[opt.spec.dist] ?? 0, () => this.wake());
+    this.collection = new Cabinet(this.kit, opt.plan ?? 'steps', opt.theme.body, opt.theme.trim, ({ sugoroku: 0.3, preview: 0.12 } as Partial<Record<string, number>>)[opt.spec.dist] ?? 0, () => this.wake());
     this.scene.add(this.collection.group);
 
     this.veil = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: new THREE.Color(opt.table.wall).multiplyScalar(0.8), transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
@@ -134,28 +140,23 @@ export class Stage {
   /**
    * The canvas is `w` by `h`; the machine fills only the part from `top` down for `inner` pixels.
    * The room goes on above and below it, under the menu and the buttons. `at` is where across the
-   * picture the machine stands. `free` lists the places where the toys that come out may stand;
-   * without any, the machine stands behind its cabinet and the toys fill its part of the picture.
+   * picture the machine stands. `free` lists the places where the toys that come out may stand.
    */
   resize(w: number, h: number, top: number, inner: number, at: number, clear: number, free: Area[]): void {
     if (!w || !h || !inner) return;
     this.at = at;
     this.aspect = w / inner;
     this.inner = inner;
-    const front = free.length === 0;
     // From pixels to the space the toys stand in, where the middle of the machine's part is zero.
     const u = this.viewH() / inner;
     this.free = free.map(a => ({ x: (a.x + a.w / 2 - at * w) * u, y: (top + inner / 2 - a.y - a.h / 2) * u, w: a.w * u, h: a.h * u }));
-    this.collection.arrange(front);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 1, 0.75, 0.6][this.thrift]));
     this.renderer.setSize(w, h, false);
     this.develop.resize();
     const around = new THREE.Box3().setFromObject(this.collection.group);
-    frameTable(this.cam, this.machine.top, w / inner, front, at, clear / inner, new THREE.Vector3(around.min.x, 0, around.max.z));
+    frameTable(this.cam, this.machine.top, w / inner, at, clear / inner, new THREE.Vector3(around.min.x, 0, around.max.z));
     this.cam.setViewOffset(w, inner, (0.5 - at) * w, -top, w, h);
-    // On a narrow screen the cabinet stands well in front of the machine, and both must be sharp.
-    this.develop.lens = front ? 0.05 : 0.23;
-    this.develop.focus = this.cam.position.distanceTo(new THREE.Vector3(0, this.machine.top / 2, front ? 3 : 0.7));
+    this.develop.focus = this.cam.position.distanceTo(new THREE.Vector3(0, this.machine.top / 2, 0.7));
     this.layout();
     this.wake();
   }
@@ -200,7 +201,7 @@ export class Stage {
       this.wake();
     }
   }
-  private async run(results: PullResult[], left: number | null, after: () => void): Promise<Spot[]> {
+  protected async run(results: PullResult[], left: number | null, after: () => void): Promise<Spot[]> {
     const here = Promise.all(results.map(r => loadToy(r.unit.id)));
     await this.clear();
     const ten = results.length > 1;
@@ -278,7 +279,7 @@ export class Stage {
     this.veil.visible = this.rays.visible = false;
     this.veil.material.opacity = this.rays.material.opacity = 0;
     old.forEach(s => { this.show.remove(s.toy, s.capsule.group); s.capsule.dispose(); });
-    this.bits.forEach(b => this.show.remove(b.mesh));
+    this.bits.forEach(b => b.mesh.removeFromParent());
     this.bits = [];
     collection.sync(this.owned);
     this.wake();
@@ -317,7 +318,7 @@ export class Stage {
     });
   }
 
-  private async dropCoin(): Promise<void> {
+  protected async dropCoin(): Promise<void> {
     const coin = new THREE.Mesh(
       new THREE.CylinderGeometry(0.13, 0.13, 0.025, 32),
       new THREE.MeshStandardMaterial({ color: '#F2BE2E', metalness: 0.8, roughness: 0.25 }),
@@ -335,7 +336,7 @@ export class Stage {
     coin.geometry.dispose();
   }
 
-  private async deliver(s: Shown, i: number, ten: boolean): Promise<void> {
+  protected async deliver(s: Shown, i: number, ten: boolean): Promise<void> {
     const { chute, tray, flap } = this.machine;
     const g = s.capsule.group;
     const world = (v: THREE.Vector3) => this.show.worldToLocal(this.machine.group.localToWorld(v.clone()));
@@ -363,7 +364,7 @@ export class Stage {
     }, inOut);
   }
 
-  private async open(s: Shown, r: PullResult, delay: number, ten: boolean): Promise<void> {
+  protected async open(s: Shown, r: PullResult, delay: number, ten: boolean): Promise<void> {
     const g = s.capsule.group;
     await this.wait(delay);
     // A rarer capsule takes a little longer to give.
@@ -392,12 +393,12 @@ export class Stage {
     ]);
   }
 
-  private glow(at: THREE.Vector3, time: number): void {
+  protected glow(at: THREE.Vector3, time: number): void {
     this.rays.visible = true;
     this.rays.position.x = at.x; this.rays.position.y = at.y;
     void this.tween(time, k => { this.rays.material.opacity = 0.5 * k; }, out);
   }
-  private burst(at: THREE.Vector3, size: number, count: number, rarity: number): void {
+  protected burst(at: THREE.Vector3, size: number, count: number, rarity: number, into: THREE.Object3D = this.show): void {
     const colors = rarity === 5 ? ['#F7C93E', '#F2695C', '#5CC7A4', '#62B4E6', '#EE7FA0'] : ['#9B7BE0', '#D9C9FA'];
     for (let i = 0; i < count; i++) {
       const mesh = new THREE.Mesh(scrap, new THREE.MeshBasicMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide, toneMapped: false, transparent: true }));
@@ -405,28 +406,28 @@ export class Stage {
       mesh.position.copy(at);
       mesh.scale.setScalar(size * (0.1 + Math.random() * 0.12));
       const a = Math.random() * TAU, v = size * (2.5 + Math.random() * 5);
-      this.show.add(mesh);
+      into.add(mesh);
       this.bits.push({
         mesh, v: new THREE.Vector3(Math.cos(a) * v, Math.sin(a) * v + size * 2.5, Math.random() * size),
         spin: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9), life: 0, max: 1.1 + Math.random() * 0.8,
       });
     }
   }
-  private fadeVeil(to: number, time: number, delay = 0): void {
+  protected fadeVeil(to: number, time: number, delay = 0): void {
     const from = this.veil.material.opacity;
     this.veil.visible = true;
     void this.wait(delay).then(() => this.tween(time, k => { this.veil.material.opacity = from + (to - from) * k; }));
   }
-  private ratchet(): void {
+  protected ratchet(): void {
     const n = Math.floor(Math.abs(this.machine.crank.rotation.z) / 0.42);
     if (n !== this.clicks) { this.clicks = n; play('ratchet'); }
   }
 
   // ---- where the toys stand ----
 
-  private viewH(): number { return 2 * NEAR * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)); }
+  protected viewH(): number { return 2 * NEAR * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)); }
   /** The places for `n` toys: of the free areas, the one where they can be largest. */
-  private plan(n: number): { size: number; at: THREE.Vector3[] } {
+  protected plan(n: number): { size: number; at: THREE.Vector3[] } {
     const H = this.viewH();
     if (!this.free.length) {
       const cols = n === 1 ? 1 : this.aspect > 1.25 ? 5 : this.aspect > 0.72 ? 4 : 3;
@@ -444,12 +445,12 @@ export class Stage {
     }
     return best;
   }
-  private toShare(p: THREE.Vector3, size: number): Spot {
+  protected toShare(p: THREE.Vector3, size: number): Spot {
     const H = this.viewH(), W = H * this.aspect;
     return { x: this.at + p.x / W, y: 0.5 - p.y / H, size: size / H };
   }
   /** New places for the toys on show, after the stage changed shape. */
-  private layout(): void {
+  protected layout(): void {
     const n = this.shown.length;
     if (!n || this.busy) return;
     const { at: spots, size } = this.plan(n);
@@ -460,12 +461,12 @@ export class Stage {
 
   // ---- time ----
 
-  private tween(time: number, run: (k: number) => void, ease: Ease = linear): Promise<void> {
+  protected tween(time: number, run: (k: number) => void, ease: Ease = linear): Promise<void> {
     if (this.dead) { run(1); return Promise.resolve(); }
     return new Promise(done => { this.tweens.push({ t: 0, time, ease, run, done }); this.wake(); });
   }
-  private wait(time: number): Promise<void> { return time > 0 ? this.tween(time, () => {}) : Promise.resolve(); }
-  private finishAll(): void { const all = this.tweens; this.tweens = []; all.forEach(t => t.done()); }
+  protected wait(time: number): Promise<void> { return time > 0 ? this.tween(time, () => {}) : Promise.resolve(); }
+  protected finishAll(): void { const all = this.tweens; this.tweens = []; all.forEach(t => t.done()); }
 
   private readonly tick = (now: number): void => {
     this.raf = requestAnimationFrame(this.tick);
@@ -478,32 +479,36 @@ export class Stage {
     if (this.machine.update(dt)) this.dirty = true;
     for (const b of this.bits) {
       b.life += dt;
-      b.v.y -= dt * 2.6;
+      b.v.y -= dt * this.gravity;
       b.v.multiplyScalar(1 - dt * 1.6);
       b.mesh.position.addScaledVector(b.v, dt);
+      if (b.mesh.position.y < this.floor) { b.mesh.position.y = this.floor; b.mesh.rotation.x = Math.PI / 2; b.v.set(0, 0, 0); b.spin.set(0, 0, 0); }
       b.mesh.rotation.x += b.spin.x * dt; b.mesh.rotation.y += b.spin.y * dt; b.mesh.rotation.z += b.spin.z * dt;
       (b.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (b.max - b.life) / 0.3);
       this.dirty = true;
     }
-    this.bits = this.bits.filter(b => { if (b.life < b.max) return true; this.show.remove(b.mesh); return false; });
+    this.bits = this.bits.filter(b => { if (b.life < b.max) return true; b.mesh.removeFromParent(); return false; });
     if (this.shown.length && !this.busy && !this.opt.reduced) {
       this.shown.forEach((s, i) => { s.toy.rotation.y = -0.35 + Math.sin(now / 1400 + i) * 0.35; });
       this.rays.rotation.z += dt * 0.12;
       this.dirty = true;
     }
+    this.idle(now);
     if (this.dirty) {
       this.renderer.shadowMap.needsUpdate = true;
       this.dirty = false;
       this.develop.draw();
       if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).drawn = this.renderer.info.render;
-    } else if (!this.develop.done && !this.busy && !this.shown.length && !this.grab && this.thrift < 2 && !document.hidden) {
+    } else if (!this.plain && !this.develop.done && !this.busy && !this.shown.length && !this.grab && this.thrift < 2 && !document.hidden) {
       this.develop.more(gap);
       this.late = 0;
       if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).developed = this.develop.done;
     }
   };
+  /** Small movements while nothing happens. */
+  protected idle(now: number): void { void now; }
   /** A computer that cannot keep up gets a coarser picture. */
-  private ease(gap: number): void {
+  protected ease(gap: number): void {
     this.late = gap > 0.045 ? this.late + 1 : Math.max(0, this.late - 1);
     if (this.late < 15 || this.thrift === 3) return;
     this.late = 0;
@@ -513,7 +518,7 @@ export class Stage {
     this.wake();
   }
   /** Move every running animation on by `dt` seconds. */
-  private advance(dt: number): void {
+  protected advance(dt: number): void {
     if (!this.tweens.length) return;
     const now = this.tweens;
     for (const t of now) { t.t += dt; t.run(t.ease(Math.min(1, t.t / t.time))); }
@@ -526,7 +531,7 @@ export class Stage {
 
   // ---- hands on the crank ----
 
-  private crankAngle(e: { clientX: number; clientY: number }): { angle: number; near: boolean } {
+  protected crankAngle(e: { clientX: number; clientY: number }): { angle: number; near: boolean } {
     const box = this.canvas.getBoundingClientRect();
     const at = (x: number) => {
       const p = this.machine.crank.localToWorld(new THREE.Vector3(x, 0, 0.2)).project(this.cam);
@@ -545,13 +550,17 @@ export class Stage {
     const x = ((e.clientX - box.left) / box.width) * 2 - 1, y = 1 - ((e.clientY - box.top) / box.height) * 2;
     return x > a.x && x < b.x && y > a.y && y < b.y;
   }
+  private readonly onTouch = (e: TouchEvent): void => this.touch(e);
+  private readonly onDown = (e: PointerEvent): void => this.down(e);
+  private readonly onMove = (e: PointerEvent): void => this.move(e);
+  private readonly onUp = (e: PointerEvent): void => this.up(e);
   /** A finger on the crank turns it; anywhere else it scrolls the page. */
-  private readonly onTouch = (e: TouchEvent): void => {
+  protected touch(e: TouchEvent): void {
     if (!this.busy && !this.shown.length && this.crankAngle(e.touches[0]).near) e.preventDefault();
-  };
+  }
   /** Ask once per click whether it was meant for the crank. */
   tookClick(): boolean { const t = this.tail; this.tail = false; return t; }
-  private readonly onDown = (e: PointerEvent): void => {
+  protected down(e: PointerEvent): void {
     this.tail = false;
     if (this.busy || this.shown.length) return;
     const { angle, near } = this.crankAngle(e);
@@ -562,8 +571,8 @@ export class Stage {
     this.clicks = 0;
     this.canvas.setPointerCapture(e.pointerId);
     e.preventDefault();
-  };
-  private readonly onMove = (e: PointerEvent): void => {
+  }
+  protected move(e: PointerEvent): void {
     if (this.grab && e.pointerId === this.grab.id) {
       const { angle } = this.crankAngle(e);
       let d = angle - this.grab.angle;
@@ -582,12 +591,12 @@ export class Stage {
     if (e.pointerType === 'mouse') {
       this.canvas.style.cursor = this.busy || this.shown.length ? 'pointer' : this.crankAngle(e).near ? 'grab' : this.hits(e) ? 'pointer' : '';
     }
-  };
-  private readonly onUp = (e: PointerEvent): void => {
+  }
+  protected up(e: PointerEvent): void {
     if (!this.grab || e.pointerId !== this.grab.id) return;
     this.letGo(e.type === 'pointerup' && !this.moved);
-  };
-  private letGo(buy: boolean): void {
+  }
+  protected letGo(buy: boolean): void {
     this.grab = null;
     const crank = this.machine.crank;
     if (buy && this.opt.onCrank()) return;

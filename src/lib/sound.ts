@@ -43,9 +43,9 @@ function click(gain: number, freq: number, time = 0.03): void {
   s.connect(f).connect(g).connect(a.destination);
   s.start();
 }
-export function play(name: 'coin' | 'ratchet' | 'drop' | 'pop' | 'four' | 'five'): void {
+export function play(name: 'coin' | 'ratchet' | 'drop' | 'pop' | 'four' | 'five', pitch = 1): void {
   if (!on) return;
-  if (name === 'coin') { tone(2100, 1900, 0.09, 0.07, 'triangle'); tone(2900, 2700, 0.22, 0.05, 'triangle', 0.06); }
+  if (name === 'coin') { tone(2100 * pitch, 1900 * pitch, 0.09, 0.07, 'triangle'); tone(2900 * pitch, 2700 * pitch, 0.22, 0.05, 'triangle', 0.06); }
   if (name === 'ratchet') click(0.5, 1500);
   if (name === 'drop') { click(0.9, 420, 0.07); tone(190, 90, 0.1, 0.12); }
   if (name === 'pop') { const k = 0.92 + Math.random() * 0.16; tone(380 * k, 900 * k, 0.07, 0.14); click(0.35, 2200); }
