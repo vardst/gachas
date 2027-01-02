@@ -5,7 +5,7 @@ import {
   addMoney, canAfford, craft, fiveOdds, measure, newState, pickSpark, priceOf, pull, redeemSpark, refillBox, toggleWish,
 } from './engine';
 import measured from '../data/measured.json';
-import { oddsNow } from '../play/status';
+import { featuredOdds, fivesOut, oddsNow, onlyThrees } from '../play/status';
 import { RNG } from './rng';
 import { BOX_SIZE, boxCounts, choicesFor, rulesFor } from './rules';
 import { PULL_COST, SHARDS_PER_CRAFT, START_TICKETS, STEPS, type EngineState, type PullResult } from './types';
@@ -93,6 +93,26 @@ describe('the odds on the wall', () => {
         const odds = oddsNow(c, s), got = pull(rng, s, c, 1)[0];
         if (odds === 1) expect(got.rarity, slug).toBe(5);
         if (odds === 0) expect(got.rarity, slug).not.toBe(5);
+      }
+    }
+  });
+});
+
+describe('what the page says about a box', () => {
+  it('never promises a toy that is no longer inside', () => {
+    for (const slug of combos.filter(c => c.dist.id === 'box').map(c => c.slug)) {
+      const c = combo(slug), rules = rulesFor(c), { rng, s } = start(c, 7);
+      for (let i = 0; i < 400; i++) {
+        const out = fivesOut(c, s), threes = onlyThrees(c, s), odds = oddsNow(c, s), featured = featuredOdds(c, s);
+        const got = pull(rng, s, c, 1)[0];
+        if (out) expect(odds, slug).toBe(0);
+        if (odds === 1) expect(got.rarity, slug).toBe(5);
+        if (odds === 0) expect(got.rarity, slug).not.toBe(5);
+        if (threes) expect(got.rarity, slug).toBe(3);
+        if (got.rarity === 5 && rules.rateUp && !out) {
+          if (featured === 0) expect(rules.featuredFive, slug).not.toContain(got.unit);
+          if (featured === 1) expect(rules.featuredFive, slug).toContain(got.unit);
+        }
       }
     }
   });

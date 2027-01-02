@@ -179,7 +179,7 @@ export default function Machine({ combo, type, game, nerd, flip }: {
           <button className="btn red" disabled={busy || broke} onClick={() => game.turn(1)}>Turn once<span>{num(game.price(1))}</span></button>
           <button className="btn" disabled={busy || !game.can(10)} onClick={() => game.turn(10)}>Turn ten times<span>{num(game.price(10))}</span></button>
           {open && <button className="btn away" onClick={putAway}>{results.length === 1 ? 'Put it in the cabinet' : 'Put them in the cabinet'}</button>}
-          {prize && !busy && !open && <button className="btn todo" onClick={() => game.spark(prize.id)}>Take {prize.name} for your spark</button>}
+          {prize && !busy && !open && <button className="btn todo" onClick={() => game.spark(prize.id)}>Take {prize.name}</button>}
           {todo && !busy && !open && <button className="btn todo" onClick={() => document.getElementById('choices')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' })}>{todo}</button>}
         </div>
         <p className="purse">You have {money}. {owned.length} of {roster.length} figures found. <button className={broke ? 'broke' : ''} disabled={busy} onClick={game.addMoney}>{more}</button></p>

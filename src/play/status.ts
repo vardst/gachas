@@ -1,5 +1,5 @@
 import type { Combo } from '../data/primitives';
-import { fiveOdds } from '../engine/engine';
+import { fiveOdds, rateUpOdds } from '../engine/engine';
 import { getUnit } from '../data/roster';
 import { rulesFor } from '../engine/rules';
 import { SHARDS_PER_CRAFT, STEPS, TRACK_LENGTH, WISHLIST_MAX, type EngineState } from '../engine/types';
@@ -9,10 +9,23 @@ const turns = (n: number) => (n === 1 ? '1 turn' : `${num(n)} turns`);
 /** A box whose 5★ toys are all out has none left to promise. */
 export const fivesOut = (combo: Combo, s: EngineState) => combo.dist.id === 'box' && s.luck.box.length > 0 && !s.luck.box.some(u => u.rarity === 5);
 
+/** Only 3★ toys are left in the box. */
+export const onlyThrees = (combo: Combo, s: EngineState) => combo.dist.id === 'box' && s.luck.box.length > 0 && s.luck.box.every(u => u.rarity === 3);
+
+/** The chance that the next 5★ is a featured one. A box may have run out of either kind. */
+export function featuredOdds(combo: Combo, s: EngineState): number {
+  const rules = rulesFor(combo), fives = combo.dist.id === 'box' ? s.luck.box.filter(u => u.rarity === 5) : [];
+  const featured = fives.filter(u => rules.featuredFive.includes(u)).length;
+  if (fives.length && !featured) return 0;
+  if (fives.length && featured === fives.length) return 1;
+  return rateUpOdds(s.luck, rules);
+}
+
 export function oddsNow(combo: Combo, s: EngineState): number {
   // The next capsule of a preview machine is already drawn, and every tenth tile pays a 5★.
   if (combo.dist.id === 'preview' && s.queue.length) return s.queue[0].result.rarity === 5 ? 1 : 0;
   if (combo.dist.id === 'sugoroku' && s.luck.tile % 10 === 9) return 1;
+  if (fivesOut(combo, s)) return 0;
   const rules = rulesFor(combo), { box } = s.luck;
   return fiveOdds(s.luck, rules, combo.dist.id === 'box' && box.length ? box.filter(u => u.rarity === 5).length / box.length : rules.five);
 }
@@ -47,7 +60,7 @@ export function nerdRows(combo: Combo, s: EngineState): [string, string][] {
   if (rules.hardPity && !fivesOut(combo, s)) rows.push(['Certain 5★ within', turns(Math.max(1, rules.hardPity - luck.sinceFive))]);
   if (rules.spark) rows.push(['Spark', `${num(s.spark)} of ${rules.spark}`]);
   if (rules.shards) rows.push(['Shards', `${num(s.shards)} of ${SHARDS_PER_CRAFT}`]);
-  if (rules.floor && rows.length < 3) rows.push(['4★ or better within', turns(Math.max(1, 10 - luck.sinceFour))]);
+  if (rules.floor && !onlyThrees(combo, s) && rows.length < 3) rows.push(['4★ or better within', turns(Math.max(1, 10 - luck.sinceFour))]);
   rows.push(['Average wait for a 5★', `${num(measuredFor(combo.slug).average)} turns`]);
   return rows;
 }

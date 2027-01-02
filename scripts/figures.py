@@ -14,7 +14,10 @@ from PIL import Image, ImageFilter
 
 OUT = Path(__file__).parent.parent / 'public' / 'figures'
 # Degrees to turn a model that does not look towards +Z.
-TURN = {}
+TURN = {
+    **dict.fromkeys('vesper aria kestrel nocturne fern briar echo hollow iris lint mote quill plait knot'.split(), -90),
+    'nib': -45, 'tessera': -145, 'drift': -55, 'glint': -55, 'ream': 35,
+}
 DTYPE = {5120: 'i1', 5121: 'u1', 5122: '<i2', 5123: '<u2', 5125: '<u4', 5126: '<f4'}
 WIDTH = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
 
@@ -94,7 +97,7 @@ def save(id, pos, nor, uv, idx, image):
     a = math.radians(TURN.get(id, 0)); r = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
     pos, nor = pos @ r.T, nor @ r.T
     lo, hi = pos.min(0), pos.max(0)
-    k = 1.25 / (hi[1] - lo[1]) if id == 'orb' else min(1.7 / (hi[1] - lo[1]), 1.9 / (hi[0] - lo[0]))
+    k = 1.25 / (hi[1] - lo[1]) if id == 'orb' else min(1.7 / (hi[1] - lo[1]), 1.9 / (hi[0] - lo[0]), 1.98 / (hi[2] - lo[2]))
     pos = (pos - (lo + hi) / 2) * k
     nor = nor / np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)
     assert np.abs(pos).max() <= 1 and len(pos) < 65536, (id, np.abs(pos).max(), len(pos))

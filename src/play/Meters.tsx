@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
 import type { Combo } from '../data/primitives';
 import { fiveStars, getUnit, type Unit } from '../data/roster';
-import { fiveOdds, rateUpOdds } from '../engine/engine';
 import { choicesFor, rulesFor } from '../engine/rules';
 import { SHARDS_PER_CRAFT, STEPS, TRACK_LENGTH, WISHLIST_MAX } from '../engine/types';
 import type { Gacha } from '../lib/useGacha';
 import { num, pct } from '../lib/words';
-import { fivesOut } from './status';
+import { featuredOdds, fivesOut, oddsNow, onlyThrees } from './status';
 
 const list = (units: Unit[]) => units.map(u => u.name).join(' or ');
 
@@ -20,13 +19,13 @@ export default function Meters({ combo, game, nerd }: { combo: Combo; game: Gach
   const { luck } = s;
   const dist = combo.dist.id;
   const fivesLeft = luck.box.filter(u => u.rarity === 5);
-  const base = dist === 'box' ? (luck.box.length ? fivesLeft.length / luck.box.length : rules.five) : rules.five;
-  const odds = fiveOdds(luck, rules, base);
+  const odds = oddsNow(combo, s);
   const choices = choicesFor(combo, s.wishlist);
   const toFloor = Math.max(1, 10 - luck.sinceFour);
   const toPity = Math.max(1, rules.hardPity - luck.sinceFive);
   const nextPrize = 5 - (luck.tile % 5);
 
+  const featured = featuredOdds(combo, s);
   const picked = s.sparkPick ? getUnit(s.sparkPick) : undefined;
   const shardsDue = rules.shards && s.shards >= SHARDS_PER_CRAFT;
   const choice = dist === 'wishlist' || dist === 'step_up' || dist === 'box' || rules.spark > 0 || shardsDue;
@@ -92,14 +91,16 @@ export default function Meters({ combo, game, nerd }: { combo: Combo; game: Gach
         </Meter>
       )}
 
-      {nerd && rules.rateUp > 0 && dist !== 'wishlist' && (
-        <Meter title={luck.carryOver ? `The next 5★ is ${list(rules.featuredFive)}` : `${pct(rateUpOdds(luck, rules))} chance that a 5★ is ${list(rules.featuredFive)}`}
-          text={luck.carryOver ? 'You lost the last flip, so this one is owed to you.'
+      {nerd && rules.rateUp > 0 && dist !== 'wishlist' && !fivesOut(combo, s) && (featured === 0 ? (
+        <Meter title={`${list(rules.featuredFive)} ${rules.featuredFive.length === 1 ? 'is' : 'are'} already out`} text="The next 5★ is one of the others. A new box brings the featured one back." />
+      ) : (
+        <Meter title={featured === 1 ? `The next 5★ is ${list(rules.featuredFive)}` : `${pct(featured)} chance that a 5★ is ${list(rules.featuredFive)}`}
+          text={luck.carryOver ? 'You lost the last flip, so this one is owed to you.' : featured === 1 ? 'No other 5★ is left in the box.'
             : rules.adaptive ? 'Lose the flip and the next one is owed to you. Each loss in a row also adds 10% to the next flip.'
             : 'Lose the flip and the next one is owed to you.'} />
-      )}
+      ))}
 
-      {nerd && rules.floor && dist !== 'sugoroku' && (
+      {nerd && rules.floor && dist !== 'sugoroku' && !onlyThrees(combo, s) && (
         <Meter title={toFloor === 1 ? 'The next turn is a 4★ or better' : `4★ or better within ${toFloor} turns`}>
           <Bar value={Math.min(9, luck.sinceFour)} max={10} dots />
         </Meter>
