@@ -111,7 +111,7 @@ body:has(.stage) .top nav a:hover, body:has(.stage) .sound:hover { background: #
 .head p { font-size: clamp(16px, 1.25vw, 20px); line-height: 1.45; margin-top: 12px; }
 .controls { padding-top: 18px; display: grid; gap: 6px; justify-items: start; }
 .controls > * { pointer-events: auto; }
-.turns { display: flex; flex-wrap: wrap; gap: 12px; }
+.turns { display: flex; flex-wrap: wrap; gap: 12px; width: 54vw; }
 .stage .btn { border-color: transparent; color: var(--ink); }
 .stage .btn.red { background: #b42d20; color: #fff; }
 .turns .btn { min-height: 54px; font-size: 18px; padding-inline: 24px; }
@@ -253,3 +253,9 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   .held b { width: 100%; text-align: center; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+/* Small desktop windows: three buttons still share a row, so the scene keeps its size. */
+@media (min-width: 761px) and (max-width: 1279px) {
+  .turns { gap: 8px; width: 60vw; }
+  .turns .btn { padding-inline: 16px; font-size: 15px; white-space: nowrap; }
+}

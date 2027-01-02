@@ -81,7 +81,7 @@ export function buildBox(combo: Combo): Unit[] {
   return [...fill(five, fiveStars, n.five), ...fill(four, fourStars, n.four), ...fill([], threeStars, n.three)];
 }
 
-/** Toys that a spark or a craft can be traded for. */
+/** Toys that shards can be made into. A spark buys any 5★. */
 export function choicesFor(combo: Combo, wishlist: string[]): Unit[] {
   if (combo.dist.id === 'wishlist' && wishlist.length > 0) return fiveStars.filter(u => wishlist.includes(u.id));
   const featured = featuredFor(combo.banner.id).five;

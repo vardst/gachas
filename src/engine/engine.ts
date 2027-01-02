@@ -220,10 +220,15 @@ export function pull(rng: RNG, state: EngineState, combo: Combo, count: number):
 
 export function redeemSpark(state: EngineState, combo: Combo, unitId: string): PullResult | null {
   const { spark } = rulesFor(combo);
-  const unit = choicesFor(combo, state.wishlist).find(u => u.id === unitId);
+  const unit = fiveStars.find(u => u.id === unitId);
   if (!spark || state.spark < spark || !unit) return null;
   state.spark -= spark;
   return collect(state, combo, { unit, rarity: 5, sparkRedeemed: true });
+}
+
+/** Say which 5★ the spark is for. Choosing it again takes the choice back. */
+export function pickSpark(state: EngineState, id: string): void {
+  state.sparkPick = state.sparkPick === id ? null : id;
 }
 
 export function craft(state: EngineState, combo: Combo, unitId: string): PullResult | null {

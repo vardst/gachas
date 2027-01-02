@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Combo } from '../data/primitives';
 import {
-  addMoney, canAfford, cloneState, craft, newState, priceOf, pull, redeemSpark, refillBox, toggleWish,
+  addMoney, canAfford, cloneState, craft, newState, pickSpark, priceOf, pull, redeemSpark, refillBox, toggleWish,
 } from '../engine/engine';
 import { RNG } from '../engine/rng';
 import type { EngineState, PullResult } from '../engine/types';
@@ -54,6 +54,7 @@ export function useGacha(combo: Combo) {
     turn: (n: number) => run(s => pull(rng, s, combo, n)),
     spark: (id: string) => run(s => { const r = redeemSpark(s, combo, id); return r ? [r] : []; }),
     craft: (id: string) => run(s => { const r = craft(s, combo, id); return r ? [r] : []; }),
+    pickSpark: (id: string) => change(s => pickSpark(s, id)),
     wish: (id: string) => change(s => toggleWish(s, id)),
     addMoney: () => change(s => addMoney(s, combo)),
     refill: () => change(s => refillBox(s, combo)),

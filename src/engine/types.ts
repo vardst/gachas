@@ -46,6 +46,8 @@ export interface EngineState {
   spent: number;
   step: number;
   spark: number;
+  /** The 5★ that the spark is being saved for. */
+  sparkPick: string | null;
   shards: number;
   wishlist: string[];
   queue: QueuedPull[];
@@ -97,6 +99,7 @@ export function createInitialState(combo: Combo): EngineState {
     spent: 0,
     step: 0,
     spark: 0,
+    sparkPick: null,
     shards: 0,
     wishlist: [],
     queue: [],

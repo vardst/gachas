@@ -27,6 +27,7 @@ export const NET_NAMES: Record<GuaranteeId, string> = {
 
 export const typeOf = (combo: Combo) => ALL_TYPES[classifyCombo(combo)];
 export const machineImage = (key: string) => `${import.meta.env.BASE_URL}machines/${key}.webp`;
+export const figureFile = (id: string, kind: 'bin' | 'webp') => `${import.meta.env.BASE_URL}figures/${id}.${kind}`;
 
 /** The same machine with one setting changed, or the closest one that exists. */
 export function variant(combo: Combo, want: { banner?: string; guarantee?: string; currency?: string }): Combo {

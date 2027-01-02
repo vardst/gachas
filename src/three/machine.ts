@@ -7,7 +7,7 @@ import { Capsule, CapsuleCrowd } from './capsule';
 import { glass } from './glass';
 import { Pile, type Room } from './pile';
 import { paintPlate } from './sign';
-import { buildToy } from './toys';
+import { buildToy, loadToy } from './toys';
 import type { Filling } from '../data/insides';
 
 export interface MachineSpec {
@@ -275,16 +275,19 @@ export class Machine {
     this.lamps.forEach((m, i) => { m.emissiveIntensity = i === step ? 1.6 : 0; m.color.set(i === step ? '#FFD98A' : i < step ? '#F2BE2E' : '#b9a994'); });
   }
   setTile(tile: number): void { this.pawn.position.copy(this.tiles[tile % 40] ?? new THREE.Vector3()); }
-  /** Toys on the wishlist stands, or waiting in the preview window. */
-  setSlots(ids: string[], rarities?: number[]): void {
-    this.slots.forEach((slot, i) => {
-      if (slot.userData.id === ids[i]) return;
-      slot.userData.id = ids[i];
+  /** Toys on the wishlist stands, or waiting in the preview window. Ends when all of them stand there. */
+  async setSlots(ids: string[], rarities?: number[]): Promise<void> {
+    await Promise.all(this.slots.map(async (slot, i) => {
+      const id = ids[i];
+      if (slot.userData.id === id) return;
+      slot.userData.id = id;
       slot.clear();
-      if (!ids[i]) return;
-      const toy = buildToy(ids[i]);
+      if (!id) return;
+      await loadToy(id);
+      // Another one may have taken the place by now.
+      if (slot.userData.id !== id || slot.children.length) return;
+      const toy = buildToy(id);
       toy.scale.setScalar(rarities ? 0.25 : 0.44);
-      toy.rotation.y = -0.3;
       slot.add(toy);
       if (rarities) {
         const c = new Capsule(capsuleColor(rarities[i], this.spec.theme.capsules, i), rarities[i] === 5);
@@ -293,7 +296,7 @@ export class Machine {
         c.base.children.forEach(o => { o.castShadow = false; });
         slot.add(c.group);
       }
-    });
+    }));
   }
   /** Match the heap to the number of capsules really left in a box. */
   setCount(n: number): void {
