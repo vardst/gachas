@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import type { Combo } from '../data/primitives';
 import { getUnit, roster } from '../data/roster';
@@ -13,10 +13,17 @@ import { machineImage, num, reason } from '../lib/words';
 import { HEAP } from '../three/machine';
 import { loadFonts, loadToyImage, paintSign } from '../three/sign';
 import { type Spot, Stage } from '../three/stage';
+import { type Ask, type Marks, PhoneStage } from '../three/phone';
+import PhoneHud from './PhoneHud';
 import { insideFor } from '../data/insides';
 import { nerdRows, sparkReady, status, waiting } from './status';
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const narrow = window.matchMedia('(max-width: 860px)');
+const onNarrow = (f: () => void) => { narrow.addEventListener('change', f); return () => narrow.removeEventListener('change', f); };
+/** Counts the turns that can still be paid for, as far as the stack of coins shows them. */
+const payable = (game: Gacha) => [5, 4, 3, 2, 1].find(n => game.can(n)) ?? 0;
 
 function dress(stage: Stage, combo: Combo, s: EngineState): void {
   const m = stage.machine;
@@ -28,13 +35,14 @@ function dress(stage: Stage, combo: Combo, s: EngineState): void {
   stage.wake();
 }
 
-/**
- * The picture fills the whole stage. On a wide screen the machine stands right of the lettering,
- * on a narrow one it keeps to the gap between the title and the buttons.
- */
+/** The picture fills the whole stage. On a wide screen the machine stands right of the lettering, on a phone under it. */
 function fit(stage: Stage, el: HTMLElement): void {
   const all = el.parentElement!, w = el.clientWidth;
-  if (w <= 860) { stage.resize(w, all.clientHeight, el.offsetTop, el.clientHeight, 0.5, 0, []); return; }
+  if (stage instanceof PhoneStage) {
+    const head = all.querySelector<HTMLElement>('.head')!;
+    stage.resize(w, all.clientHeight, 0, 0, 0, head.offsetTop + head.offsetHeight + 12);
+    return;
+  }
   const words = all.querySelector<HTMLElement>('.controls')!, turns = all.querySelector<HTMLElement>('.turns')!;
   const low = words.offsetTop + words.offsetHeight + 8, end = all.querySelector<HTMLElement>('.place')!.offsetTop;
   const side = words.offsetLeft + turns.offsetWidth + 16, edge = w * 0.03;
@@ -67,9 +75,19 @@ export default function Machine({ combo, type, game, nerd, flip }: {
   const [told, setTold] = useState<{ id: string; x: number; y: number } | null>(null);
   // Counts how often the browser took the 3D away. Each time it is built again, twice at most.
   const [losses, setLosses] = useState(0);
+  const phone = useSyncExternalStore(onNarrow, () => narrow.matches);
+  const hand = useRef<PhoneStage | null>(null);
+  const [marks, setMarks] = useState<Marks | null>(null);
+  const [ask, setAsk] = useState<Ask>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [stored, setStored] = useState(0);
+  const buy = useRef<(n: 1 | 10) => boolean>(() => false);
+  const away = useRef(() => {});
+  /** How many turns can be paid for, up to five, and whether ten can. */
+  const money = useRef<[number, boolean]>([0, false]);
   const ready = useRef<Promise<void>>(Promise.resolve());
 
-  useEffect(() => { turn.current = () => game.turn(1); }, [game]);
+  useEffect(() => { turn.current = () => game.turn(1); buy.current = game.turn; }, [game]);
 
   useEffect(() => {
     let gone = false;
@@ -86,11 +104,19 @@ export default function Machine({ combo, type, game, nerd, flip }: {
       const theme = themeFor(type.key);
       if (losses > 2) return;
       try {
-        made = new Stage(canvas.current!, {
+        const opt = {
           spec: { dist: combo.dist.id, theme, sign: paintSign(sign.lines, theme, pics), count: HEAP[combo.dist.id], filling: insideFor(type.key).filling, handmade: true },
           theme, table, reduced: calm(), onCrank: () => turn.current(),
           onLost: () => { setView(losses < 2 ? 'loading' : 'still'); setLosses(losses + 1); },
-        });
+        };
+        made = hand.current = null;
+        if (phone) {
+          made = hand.current = new PhoneStage(canvas.current!, {
+            ...opt, onBuy: n => buy.current(n), onAsk: setAsk, onDrawer: setDrawer, onToy: setTold,
+            onMarks: m => setMarks(old => (old && (['stack', 'strip', 'slot', 'top'] as const).every(k => Math.abs(old[k].x - m[k].x) + Math.abs(old[k].y - m[k].y) < 0.5) ? old : m)),
+            onAway: () => away.current(), onStored: () => setStored(n => n + 1),
+          });
+        } else made = new Stage(canvas.current!, opt);
       } catch (e) {
         console.warn('No 3D here, showing a picture instead.', e);
         setView('still');
@@ -99,15 +125,17 @@ export default function Machine({ combo, type, game, nerd, flip }: {
       stage.current = made;
       dress(made, combo, now.current);
       made.setOwned(mine.current);
+      hand.current?.setMoney(...money.current);
       fit(made, el);
       ro.observe(el);
       ro.observe(el.parentElement!);
-      ro.observe(el.parentElement!.querySelector('.controls')!);
+      const words = el.parentElement!.querySelector('.controls');
+      if (words) ro.observe(words);
       ro.observe(el.parentElement!.querySelector('.head')!);
       setView('live');
     })();
-    return () => { gone = true; ro.disconnect(); made?.destroy(); stage.current = null; };
-  }, [combo, type, sign, table, losses]);
+    return () => { gone = true; ro.disconnect(); made?.destroy(); stage.current = hand.current = null; setAsk(null); setDrawer(false); setMarks(null); setSpots([]); setTold(null); };
+  }, [combo, type, sign, table, losses, phone]);
 
   useEffect(() => {
     setOpener(async (got, next) => {
@@ -125,6 +153,9 @@ export default function Machine({ combo, type, game, nerd, flip }: {
   useEffect(() => { if (stage.current && !busy) dress(stage.current, combo, state); }, [combo, state, busy]);
 
   const putAway = useCallback(() => { void stage.current?.clear(); dismiss(); }, [dismiss]);
+  useEffect(() => { away.current = putAway; }, [putAway]);
+  const one = payable(game), tenth = game.can(10);
+  useEffect(() => { money.current = [one, tenth]; if (!busy) hand.current?.setMoney(one, tenth); }, [one, tenth, busy]);
   const onStage = (e: React.MouseEvent) => {
     if (stage.current?.tookClick()) return;
     const toy = stage.current?.toyAt(e);
@@ -143,7 +174,7 @@ export default function Machine({ combo, type, game, nerd, flip }: {
   useEffect(() => { if (!busy && results.length === 0) void stage.current?.clear(); }, [busy, results.length]);
 
   const open = results.length > 0 && !busy;
-  const money = [
+  const purse = [
     combo.currency.id === 'tickets' && `${num(state.tickets)} tickets`,
     `${num(state.coins)} coins`,
     combo.currency.id === 'dual' && `${num(state.paid)} paid coins`,
@@ -155,24 +186,29 @@ export default function Machine({ combo, type, game, nerd, flip }: {
   const todo = waiting(combo, state), prize = sparkReady(combo, state);
   const unit = told ? getUnit(told.id) : undefined;
   const point = (e: React.PointerEvent) => {
-    if (e.pointerType !== 'mouse') return;
+    if (e.pointerType !== 'mouse' || phone) return;
     const toy = stage.current?.toyAt(e) ?? null;
     if (toy?.id !== told?.id) setTold(toy);
   };
 
+  const numbers = <dl className="rows">{nerdRows(combo, state).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+  const toChoices = () => document.getElementById('choices')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
+
   return (
-    <section className={open ? 'stage opened' : 'stage'} style={{ '--wall': table.wall } as React.CSSProperties} aria-label={`${type.title} machine`}>
-      <canvas key={losses} ref={canvas} hidden={view === 'still'} aria-hidden onClick={onStage} onPointerMove={point} onPointerLeave={() => setTold(null)} />
-      <button className="nerd" role="switch" aria-checked={nerd} onClick={flip}>Stats for nerds<i /></button>
+    <section className={`stage${open ? ' opened' : ''}${phone && (busy || ask || drawer || open) ? ' close' : ''}`} style={{ '--wall': table.wall } as React.CSSProperties} aria-label={`${type.title} machine`}>
+      <canvas key={`${losses}${phone}`} ref={canvas} hidden={view === 'still'} aria-hidden onClick={onStage} onPointerMove={point} onPointerLeave={() => { if (!phone) setTold(null); }} />
+      <button className="nerd" role="switch" aria-checked={nerd} onClick={flip}>Stats <span>for nerds</span><i /></button>
       <div className="head">
         <h1>{type.title.replace(' · ', '\u00a0· ').split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span>{w}</span></Fragment>)}</h1>
-        <p>{does} {stands}</p>
+        {phone && nerd ? numbers : <p>{phone ? <>{place.here.number} of {place.stops.length}{!(prize || todo) && `. ${stands}`}</> : <>{does} {stands}</>}</p>}
+        {phone && !busy && (prize || todo) && <button className="chip" onClick={prize ? () => game.spark(prize.id) : toChoices}>{prize ? `Take ${prize.name}` : todo}</button>}
       </div>
+      {phone && <button className={broke ? 'pill broke' : 'pill'} disabled={busy} onClick={game.addMoney} aria-label={`You have ${purse}. ${more}`}><i aria-hidden />{num(combo.currency.id === 'tickets' ? state.tickets : combo.currency.id === 'dual' ? state.coins + state.paid : state.coins)}<b aria-hidden>+</b></button>}
       <div className="scene" ref={box}>
         {view !== 'live' && <img className="still" src={machineImage(type.key)} alt={`The ${type.title} machine`} />}
       </div>
       {open && view === 'live' && results.map((r, i) => spots[i] && (
-        <Label key={i} spot={spots[i]} scene={box} one={results.length === 1} rarity={r.rarity} name={r.unit.name} why={reason(r)} />
+        <Label key={i} spot={spots[i]} scene={box} one={results.length === 1} rarity={r.rarity} name={r.unit.name} why={(phone && results.length > 1 ? '' : reason(r)) || (phone && results.findIndex(x => x.unit.id === r.unit.id) === i && state.owned[r.unit.id] === results.filter(x => x.unit.id === r.unit.id).length ? 'New' : '')} />
       ))}
       {unit && told && <p className="told" style={{ left: `${told.x * 100}%`, top: `${told.y * 100}%` }}>{unit.name} {unit.rarity}★{!state.owned[unit.id] && ', not won yet'}{state.owned[unit.id] > 1 && ` ×${state.owned[unit.id]}`}</p>}
       {open && view === 'still' && (
@@ -181,22 +217,29 @@ export default function Machine({ combo, type, game, nerd, flip }: {
         </ul>
       )}
       <p className="sr" role="status">{open && `You got ${results.map(r => `${r.unit.name}, ${r.rarity} star${reason(r) ? `, ${reason(r)}` : ''}`).join('; ')}`}</p>
-      <div className="controls">
-        <div className="turns">
-          <button className="btn red" disabled={busy || broke} onClick={() => game.turn(1)}>Turn once<span>{num(game.price(1))}</span></button>
-          <button className="btn" disabled={busy || !game.can(10)} onClick={() => game.turn(10)}>Turn ten times<span>{num(game.price(10))}</span></button>
-          {open && <button className="btn away" onClick={putAway}>{results.length === 1 ? 'Put it in the cabinet' : 'Put them in the cabinet'}</button>}
-          {prize && !busy && !open && <button className="btn todo" onClick={() => game.spark(prize.id)}>Take {prize.name}</button>}
-          {todo && !busy && !open && <button className="btn todo" onClick={() => document.getElementById('choices')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' })}>{todo}</button>}
+      {phone ? (
+        <PhoneHud game={game} stage={hand} marks={marks} ask={ask} drawer={drawer} open={open} played={state.history.length > 0} found={owned.length} total={roster.length} stored={stored}
+          place={place} onAway={putAway} />
+      ) : (
+        <div className="controls">
+          <div className="turns">
+            <button className="btn red" disabled={busy || broke} onClick={() => game.turn(1)}>Turn once<span>{num(game.price(1))}</span></button>
+            <button className="btn" disabled={busy || !game.can(10)} onClick={() => game.turn(10)}>Turn ten times<span>{num(game.price(10))}</span></button>
+            {open && <button className="btn away" onClick={putAway}>{results.length === 1 ? 'Put it in the cabinet' : 'Put them in the cabinet'}</button>}
+            {prize && !busy && !open && <button className="btn todo" onClick={() => game.spark(prize.id)}>Take {prize.name}</button>}
+            {todo && !busy && !open && <button className="btn todo" onClick={toChoices}>{todo}</button>}
+          </div>
+          <p className="purse">You have {purse}. {owned.length} of {roster.length} figures found. <button className={broke ? 'broke' : ''} disabled={busy} onClick={game.addMoney}>{more}</button></p>
         </div>
-        <p className="purse">You have {money}. {owned.length} of {roster.length} figures found. <button className={broke ? 'broke' : ''} disabled={busy} onClick={game.addMoney}>{more}</button></p>
-      </div>
-      {nerd && <dl className="rows">{nerdRows(combo, state).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-      <nav className="place" aria-label="Where you are">
-        <Link to={place.before.href}><span aria-hidden>← </span>{place.before.type.title.replace(' · ', '\u00a0· ')}</Link>
-        <b>{place.here.number} of {place.stops.length}</b>
-        <Link to={place.after.href}>{place.after.type.title.replace(' · ', '\u00a0· ')}<span aria-hidden> →</span></Link>
-      </nav>
+      )}
+      {!phone && nerd && numbers}
+      {!phone && (
+        <nav className="place" aria-label="Where you are">
+          <Link to={place.before.href}><span aria-hidden>← </span>{place.before.type.title.replace(' · ', '\u00a0· ')}</Link>
+          <b>{place.here.number} of {place.stops.length}</b>
+          <Link to={place.after.href}>{place.after.type.title.replace(' · ', '\u00a0· ')}<span aria-hidden> →</span></Link>
+        </nav>
+      )}
     </section>
   );
 }

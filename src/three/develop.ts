@@ -21,7 +21,7 @@ export class Develop {
   private readonly scene: THREE.Scene;
   private readonly cam: THREE.PerspectiveCamera;
   private readonly sun: THREE.DirectionalLight;
-  private readonly live = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  private readonly live = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
   private readonly shot = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   private readonly sum = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false });
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -33,11 +33,32 @@ export class Develop {
     fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = vec4(min(texture2D(map, vUv).rgb, vec3(8.0)), 1.0); }',
   });
   private readonly print = new THREE.ShaderMaterial({
-    uniforms: { live: { value: this.live.texture }, sum: { value: this.sum.texture }, count: { value: 1 }, k: { value: 0 } },
+    uniforms: { live: { value: this.live.texture }, sum: { value: this.sum.texture }, count: { value: 1 }, k: { value: 0 },
+      depth: { value: this.live.depthTexture }, near: { value: 0.1 }, far: { value: 80 }, focus: { value: 14 }, blur: { value: 0 }, aspect: { value: 1 } },
     vertexShader, depthTest: false, depthWrite: false,
-    fragmentShader: `uniform sampler2D live, sum; uniform float count, k; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D live, sum, depth; uniform float count, k, near, far, focus, blur, aspect; varying vec2 vUv;
+      // How wide a point is blurred, as a share of the height.
+      float wide(vec2 at) {
+        float z = near * far / (far - texture2D(depth, at).r * (far - near));
+        return min(0.016, blur * abs(1.0 / focus - 1.0 / z));
+      }
+      vec3 moving() {
+        vec3 c = texture2D(live, vUv).rgb;
+        if (blur <= 0.0) return c;
+        float r = wide(vUv), all = 1.0;
+        if (r < 0.0012) return c;
+        float turn = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 0.8;
+        for (int i = 1; i <= 20; i++) {
+          float d = sqrt(float(i) / 20.0) * r, a = float(i) * 2.39996 + turn;
+          vec2 at = vUv + vec2(cos(a) / aspect, sin(a)) * d;
+          // What is sharp does not run into what is blurred behind it.
+          float w = smoothstep(0.3, 0.8, wide(at) / d);
+          c += min(texture2D(live, at).rgb, vec3(3.0)) * w; all += w;
+        }
+        return c / all;
+      }
       void main() {
-        vec3 c = mix(texture2D(live, vUv).rgb, texture2D(sum, vUv).rgb / count, k);
+        vec3 c = mix(moving(), texture2D(sum, vUv).rgb / count, k);
         vec2 off = vUv - vec2(0.45, 0.45);
         gl_FragColor = vec4(c * (1.0 - 0.55 * dot(off, off)), 1.0);
         #include <tonemapping_fragment>
@@ -46,6 +67,8 @@ export class Develop {
         gl_FragColor.rgb += (n - 0.5) * 0.014;
       }`,
   });
+  /** Blur the picture while it moves too. */
+  soft = false;
   private n = 0;
   private slow = 0;
   private readonly able: boolean;
@@ -66,7 +89,7 @@ export class Develop {
     this.live.setSize(x, y); this.shot.setSize(x, y); this.sum.setSize(x, y);
     this.n = 0;
   }
-  dispose(): void { [this.live, this.shot, this.sum, this.add, this.print, this.quad.geometry].forEach(d => d.dispose()); }
+  dispose(): void { this.live.depthTexture?.dispose(); [this.live, this.shot, this.sum, this.add, this.print, this.quad.geometry].forEach(d => d.dispose()); }
 
   private blit(m: THREE.Material, to: THREE.WebGLRenderTarget | null): void {
     this.quad.material = m;
@@ -81,7 +104,11 @@ export class Develop {
     this.n = 0;
     this.renderer.setRenderTarget(this.live);
     this.renderer.render(this.scene, this.cam);
-    this.print.uniforms.k.value = 0;
+    const u = this.print.uniforms;
+    u.k.value = 0;
+    u.focus.value = this.focus;
+    u.aspect.value = this.live.width / this.live.height;
+    u.blur.value = this.soft ? (this.lens * this.cam.projectionMatrix.elements[5]) / 2 : 0;
     this.blit(this.print, null);
   }
   get done(): boolean { return !this.able || this.slow > 4 || this.n >= COUNT; }

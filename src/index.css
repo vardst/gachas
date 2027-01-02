@@ -98,6 +98,7 @@ body:has(.stage) .top nav a:hover, body:has(.stage) .sound:hover { background: #
 .still { position: absolute; inset: 5% 0 5% 55%; height: 90%; width: 30%; object-fit: contain; }
 
 .nerd { position: absolute; z-index: 6; top: 10px; right: 4vw; min-height: 44px; display: inline-flex; align-items: center; gap: 12px; border: 0; background: none; font-weight: 700; padding: 0; }
+.nerd span { margin-left: -8px; }
 .nerd i { width: 44px; height: 25px; border: 2.5px solid; border-radius: 99px; position: relative; transition: background .15s; }
 .nerd i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: currentColor; transition: transform .15s; }
 .nerd[aria-checked=true] i { background: var(--gold); }
@@ -209,28 +210,70 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
 .held b { margin-right: 8px; }
 
 @media (max-width: 860px) {
-  /* Title, machine with the toys in front of it, then the buttons on the table. */
-  .stage { height: auto; min-height: 100svh; display: flex; flex-direction: column; padding-top: 60px; }
-  .head, .controls, .place, .scene { position: relative; left: auto; bottom: auto; top: auto; width: auto; inset: auto; }
-  .head, .controls { margin: 0; }
-  .head p { text-wrap: pretty; }
-  .turns .todo, .turns .away { flex: 1 0 100%; min-height: 46px; }
-  .head { padding: 0 20px; }
-  .head h1 { font-size: clamp(30px, 8.6vw, 48px); padding-right: 0; }
-  .head p { font-size: 16px; margin-top: 6px; }
-  .scene { flex: 1 0 420px; height: 58svh; }
-  .controls { color: var(--ink); padding: 4px 20px 0; justify-items: center; gap: 6px; }
-  .rows { position: relative; right: auto; top: auto; width: auto; gap: 0; margin: 4px 20px; color: var(--ink); text-align: left; }
-  .opened .rows { visibility: visible; }
-  .rows div { flex-direction: row; justify-content: space-between; gap: 20px; padding: 6px 0; border-top: 1.5px solid #2b211d40; } .rows dd { font-size: 16px; }
-  .name:not(.one) em { white-space: normal; width: 76px; margin-inline: auto; }
-  .opened .purse { color: var(--cream); }
-  .place { justify-content: space-between; gap: 12px; padding: 4px 20px 8px; font-size: 14px; line-height: 1.2; }
-  .place a { flex: 1; } .place a:last-child { justify-content: flex-end; text-align: right; }
-  .nerd { top: 8px; right: 20px; font-size: 14px; gap: 8px; }
-  .still { inset: 4% 0; width: 100%; height: 92%; }
-  .flat-results { inset: 0; }
-  .name.one { font-size: 24px; } .name.one b { font-size: 32px; }
+  /* The scene fills the phone, and everything else lies over it. */
+  .stage { height: 100svh; min-height: 540px; padding-top: 58px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .stage button { touch-action: manipulation; }
+  .head { width: auto; margin: 0; padding: 0 20px; transition: opacity .2s; }
+  .head h1 { font-size: clamp(25px, 7.4vw, 44px); padding-right: 128px; line-height: 1.08; }
+  .head p { font-size: 15px; line-height: 1.35; margin-top: 6px; text-wrap: pretty; max-width: min(40ch, 100% - 118px); }
+  .close .head, .close .pill, .close .rows, .close .nerd { opacity: 0; pointer-events: none; }
+  .pill { position: absolute; z-index: 2; top: 56px; right: 16px; min-height: 44px; display: flex; align-items: center; gap: 7px; border: 0; border-radius: 99px; padding: 0 12px 0 8px; background: var(--paper); color: var(--ink); font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; box-shadow: 0 3px 0 #0000002e; transition: opacity .2s, transform .08s; }
+  .pill:active { transform: translateY(3px); box-shadow: none; }
+  .pill i { width: 24px; height: 24px; border-radius: 50%; background: #c8922f; box-shadow: inset 0 0 0 3px #e3b458, inset 0 0 0 4.5px #9c6d1c; }
+  .pill b { font-size: 20px; line-height: 1; color: #a8761d; }
+  .pill.broke { background: var(--gold); animation: call 1.4s infinite; } .pill.broke b { color: var(--ink); }
+  @keyframes call { 0%, 60%, 100% { transform: none; } 70% { transform: scale(1.09) rotate(-2deg); } 82% { transform: scale(.97) rotate(1.500deg); } }
+  /* Paper labels on the table. */
+  .slip { position: absolute; z-index: 2; min-height: 46px; border: 0; padding: 5px 14px 6px; display: grid; justify-items: center; line-height: 1.15; background: #fbf3df; color: #5a3212; font-size: 14px; font-variant-numeric: tabular-nums; border-radius: 3px; filter: drop-shadow(0 2px 1.500px #3a241259); transform: translate(-50%, 8px) rotate(-2.500deg); transition: transform .1s; animation: appear .2s both;
+    clip-path: polygon(0 5%, 3% 0, 97% 2%, 100% 8%, 98.500% 30%, 100% 52%, 98.500% 76%, 100% 96%, 96% 100%, 4% 98%, 0 94%, 1.500% 70%, 0 48%, 1.500% 26%); }
+  .slip b { font-size: 18px; }
+  @media (max-width: 380px) { .slip { padding-inline: 9px; font-size: 13px; } .slip b { font-size: 16px; } }
+  .slip.s10 { transform: translate(-50%, 8px) rotate(2.500deg); }
+  .slip:not(:disabled):active { transform: translate(-50%, 11px) scale(.95); }
+  .slip:disabled { opacity: .55; }
+  @keyframes appear { from { opacity: 0; } }
+  .arc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; animation: appear .3s .3s both; }
+  .arc path { fill: none; stroke: #fff6e6; stroke-width: 5; stroke-dasharray: 9 9; animation: march .8s linear infinite; filter: drop-shadow(0 1px 1px #0003); }
+  .arc marker path { fill: #fff6e6; stroke: none; }
+  @keyframes march { to { stroke-dashoffset: -18; } }
+  .chip { pointer-events: auto; margin-top: 8px; min-height: 40px; border: 0; border-radius: 99px; padding: 0 16px; background: var(--gold); color: var(--ink); font-weight: 700; font-size: 15px; box-shadow: 0 3px 0 #0000002e; }
+  .chip:active { transform: translateY(3px); box-shadow: none; }
+  .close .chip { pointer-events: none; }
+  .top { transition: opacity .2s; } body:has(.stage.close) .top { opacity: 0; pointer-events: none; }
+  .dock { position: absolute; z-index: 2; left: 16px; right: 16px; bottom: 0; display: flex; align-items: end; justify-content: space-between; }
+  .dock a { width: 46px; height: 46px; margin-bottom: 10px; border-radius: 50%; display: grid; place-items: center; background: #fbf3df; color: #5a3212; box-shadow: 0 3px 0 #3a241233; }
+  .dock a:active { transform: translateY(3px); box-shadow: none; }
+  .dock svg, .shut svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.600; stroke-linecap: round; stroke-linejoin: round; }
+  .tab { min-width: 148px; height: 62px; border: 0; border-radius: 20px 20px 0 0; display: flex; align-items: center; justify-content: center; gap: 10px; background: #fbf3df; color: #5a3212; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; touch-action: none !important; transform-origin: 50% 100%; transition: transform .1s; }
+  .tab svg { width: 28px; stroke-width: 1.900; }
+  .tab:active { transform: scaleY(1.100); }
+  .tab.got { animation: got .34s; }
+  @keyframes got { 30% { transform: scale(1.12, .8); } 60% { transform: scale(.95, 1.14); } }
+  .ask { position: absolute; z-index: 2; left: 50%; bottom: 13%; min-height: 56px; border: 0; background: #fbf3df; color: #5a3212; border-radius: 99px; padding: 0 26px 2px; font: 400 23px "Dela Gothic One", sans-serif; white-space: nowrap; translate: -50% 0; box-shadow: 0 4px 0 #3a241240; animation: appear .2s both; }
+  /* Fingers go through it to the capsule, where a tap opens it too. */
+  .ask:not(.all) { pointer-events: none; }
+  .ask.all { bottom: 22px; }
+  .ask:active { transform: translateY(4px); box-shadow: none; }
+  .twist { position: absolute; left: 50%; top: 52%; width: min(100%, 52svh); transform: translate(-50%, -50%); pointer-events: none; fill: none; stroke: #fff6e6; stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 1px 2px #0005); animation: appear .2s both; }
+  .twist .tip { fill: #fff6e6; stroke: none; }
+  .twist g { transform-origin: 150px 100px; animation: wind 1.300s ease-in-out infinite; }
+  @keyframes wind { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(7deg); } }
+  .after { position: absolute; z-index: 2; left: 16px; right: 16px; bottom: 18px; display: flex; gap: 10px; justify-content: center; animation: appear .25s .15s both; }
+  .after .btn { flex: 1; max-width: 240px; min-height: 58px; padding-inline: 8px; flex-direction: column; gap: 0; font-size: 17px; box-shadow: 0 4px 0 #3a241240; transition: transform .08s; }
+  .after .btn:not(:disabled):active { transform: translateY(4px); box-shadow: none; }
+  .after span { font-weight: 500; font-size: 14px; }
+  .shut { position: absolute; z-index: 6; right: 16px; top: 12px; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fbf3df; color: #5a3212; box-shadow: 0 3px 0 #0000002e; }
+  @media (min-width: 561px) { .rows { margin-right: 118px !important; } }
+  .rows { position: static; width: auto; margin: 14px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; text-align: left; }
+  .rows div { flex-direction: row; justify-content: space-between; gap: 8px; align-items: baseline; } .rows dt { font-size: 13px; } .rows dd { font-size: 15px; white-space: nowrap; }
+  .nerd { top: 8px; right: 20px; font-size: 14px; gap: 8px; } .nerd span { margin-left: -4px; }
+  @media (max-width: 400px) { .nerd span { display: none; } }
+  @media (max-height: 700px) { .head h1 { font-size: 23px; } }
+  .told { z-index: 3; font-size: 16px; }
+  .name { color: var(--ink); } .name.one { font-size: 20px; margin-top: 6px; } .name.one b { font-size: 31px; }
+  .name:not(.one) { max-width: 31%; margin-top: 2px; } .name:not(.one) em { font-weight: 700; }
+  .still { inset: 18% 0 24%; width: 100%; height: 58%; }
+  .flat-results { inset: 150px 0 100px; }
   .panel { padding-inline: 20px; }
 }
 @media (max-width: 560px) {
@@ -244,8 +287,6 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   .filters:not(.open) > label:not(.find) { display: none; }
   .shelf { min-height: 92px; } .intro p { font-size: 16px; }
   .aisle ul { grid-template-columns: 1fr 1fr; }
-  .turns { gap: 8px; width: 100%; } .turns .btn:not(.todo, .away) { flex: 1; padding-inline: 8px; font-size: 16px; flex-direction: column; gap: 3px; min-height: 64px; }
-  .purse { font-size: 15px; text-align: center; }
   body:has(.stage) .top { gap: 10px; padding-inline: 20px; } body:has(.stage) .top nav a { display: none; } body:has(.stage) .sound { width: auto; padding: 0; font-size: 14px; } body:has(.stage) .brand { font-size: 20px; }
   .name { font-size: 13px; }
   .steps li { font-size: 13px; padding: 6px 4px; }
