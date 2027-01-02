@@ -33,7 +33,7 @@ export const HEAP: Record<DistId, number> = { flat: 52, step_up: 52, box: 90, pr
 const W = 2.5, D = 2.1;
 
 /** Uneven paint. */
-function brushed(): THREE.CanvasTexture {
+export function brushed(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const x = c.getContext('2d')!, rnd = seeded(9);

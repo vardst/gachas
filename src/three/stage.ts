@@ -8,7 +8,8 @@ import { Capsule } from './capsule';
 import { Kit } from './kit';
 import { addDaylight, addGlow, addLight, setUpRenderer } from './light';
 import { capsuleColor, Machine, type MachineSpec } from './machine';
-import { Collection, setTable, type TableTop } from './table';
+import { Cabinet } from './cabinet';
+import { setTable, type TableTop } from './table';
 import { buildToy, forgetToys } from './toys';
 import type { World } from './worlds';
 
@@ -81,7 +82,7 @@ export class Stage {
   /** Where across the picture the machine stands, and the share of it that toys may use. */
   private at = 0.5;
   private room = 1;
-  private collection: Collection | null = null;
+  private collection: Cabinet | null = null;
   private owned: string[] = [];
   private look = 0;
   private lookTo = 0;
@@ -102,8 +103,8 @@ export class Stage {
     this.machine.group.rotation.y = this.turn;
     if (opt.table) {
       this.renderer.shadowMap.type = THREE.VSMShadowMap;
-      setTable(this.kit, this.scene, { top: opt.table, capsules: opt.theme.capsules, filling: opt.world.filling, turn: this.turn, round: opt.spec.dist === 'sugoroku', onChange: () => this.wake() });
-      this.collection = new Collection(this.kit);
+      setTable(this.kit, this.scene, { top: opt.table, turn: this.turn, round: opt.spec.dist === 'sugoroku', onChange: () => this.wake() });
+      this.collection = new Cabinet(this.kit, opt.theme.body, opt.theme.trim);
       this.scene.add(this.collection.group);
     } else this.buildWorld(opt.world);
 
@@ -171,16 +172,16 @@ export class Stage {
    * The world goes on above and below it, under the menu and the buttons. `at` is where across the
    * picture the machine stands, and `room` the share of the width that is free around it.
    */
-  resize(w: number, h: number, top = 0, inner = h, at = 0.5, room = 1): void {
+  resize(w: number, h: number, top = 0, inner = h, at = 0.5, room = 1, clear = 0): void {
     if (!w || !h || !inner) return;
     this.at = at;
     this.room = room;
     this.aspect = (w * room) / inner;
     const front = room === 1;
-    this.collection?.arrange(front ? 'front' : 'beside');
+    this.collection?.arrange(front);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 1, 0.75, 0.6][this.thrift]));
     this.renderer.setSize(w, h, false);
-    if (this.opt.table) frameTable(this.cam, this.machine.top, w / inner, front, at); else frame(this.cam, this.machine.top, 3.5, w / inner, 1.1);
+    if (this.opt.table) frameTable(this.cam, this.machine.top, w / inner, front, at, clear / inner); else frame(this.cam, this.machine.top, 3.5, w / inner, 1.1);
     this.cam.setViewOffset(w, inner, (0.5 - at) * w, -top, w, h);
     const { fog } = this.scene;
     if (fog instanceof THREE.Fog) { fog.near = this.cam.position.z + 4; fog.far = this.cam.position.z + 34; }
@@ -287,12 +288,17 @@ export class Stage {
         const to = this.show.worldToLocal(p.at.clone()), from = s.toy.position.clone(), r = s.toy.rotation.y;
         await this.wait(i * 0.04);
         await this.tween(0.55, k => {
+          // The glass goes up for a 5★ and comes down over it.
+          collection.lift(p.id, Math.sin(Math.min(1, k * 1.6) * Math.PI / 2));
           s.toy.position.lerpVectors(from, to, k);
           s.toy.position.y += Math.sin(k * Math.PI) * 0.5;
           s.toy.scale.setScalar(s.size + (p.size - s.size) * k);
           s.toy.rotation.y = r + (p.turn - r) * k;
         }, inOut);
         play('drop');
+        s.toy.visible = false;
+        collection.show(p.id);
+        await this.tween(0.3, k => collection.lift(p.id, 1 - k), inOut);
       }));
     } else if (!this.opt.reduced) {
       this.fadeVeil(0, 0.22);
@@ -332,10 +338,10 @@ export class Stage {
   hop(id: string): void {
     const toy = this.collection?.get(id);
     if (!toy || this.opt.reduced) return;
-    const { at, size } = this.collection!.spot(id);
+    const { at, size } = this.collection!.local(id);
     void this.tween(0.4, k => {
-      const s = Math.sin(k * Math.PI), q = 1 + Math.sin(k * Math.PI * 2) * 0.08;
-      toy.position.y = at.y + s * 0.28;
+      const q = 1 + Math.sin(k * Math.PI * 2) * 0.08;
+      toy.position.y = at.y + Math.sin(k * Math.PI) * size * 0.45;
       toy.scale.set(size / q, size * q, size / q);
     });
   }

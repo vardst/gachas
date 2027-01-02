@@ -67,7 +67,7 @@ export function addDaylight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
   sun.shadow.blurSamples = 20;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6, bottom: -5, near: 1, far: 28 });
+  Object.assign(sun.shadow.camera, { left: -8.5, right: 7, top: 6, bottom: -6.5, near: 1, far: 28 });
   scene.add(sun, sun.target);
   return () => { env.dispose(); pmrem.dispose(); sun.dispose(); };
 }

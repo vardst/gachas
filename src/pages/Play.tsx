@@ -48,7 +48,7 @@ function Table({ combo }: { combo: Combo }) {
 
         <section>
           <h2>Your toys</h2>
-          <p>{found} of {roster.length} stand on the table{state.turns > 0 && <>, from {num(state.turns)} {state.turns === 1 ? 'turn' : 'turns'} worth {num(state.spent)} coins</>}.</p>
+          <p>{found} of {roster.length} stand in the cabinet{state.turns > 0 && <>, from {num(state.turns)} {state.turns === 1 ? 'turn' : 'turns'} worth {num(state.spent)} coins</>}.</p>
           <ul className="sr">
             {roster.filter(u => state.owned[u.id]).map(u => <li key={u.id}>{u.name}, {u.rarity} star, {state.owned[u.id]} owned</li>)}
           </ul>

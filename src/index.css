@@ -103,20 +103,21 @@ body:has(.stage) .top nav a:hover, body:has(.stage) .sound:hover { background: #
 .nerd[aria-checked=true] i { background: var(--gold); }
 .nerd[aria-checked=true] i::after { transform: translateX(19px); background: var(--ink); }
 
-/* The lettering on the wall and the buttons under it are one column. */
-.head, .controls { position: absolute; left: 4vw; width: 42vw; }
-.head { bottom: calc(100% - min(41vh, 400px)); pointer-events: none; }
-.head h1 { font-size: clamp(36px, 4.5vw, 76px); letter-spacing: -.01em; }
+/* The lettering on the wall and the buttons under it are one column, above the cabinet. */
+.head, .controls { position: relative; z-index: 1; width: 50vw; margin-left: 4vw; pointer-events: none; }
+.head { padding-top: max(82px, 11vh); }
+.head h1 { font-size: clamp(34px, min(4.3vw, 7.4vh), 76px); letter-spacing: -.01em; }
 .head h1 span { white-space: nowrap; }
-.head p { font-size: clamp(17px, 1.35vw, 22px); line-height: 1.45; margin-top: 16px; }
-.controls { top: min(41vh, 400px); padding-top: 24px; display: grid; gap: 14px; justify-items: start; pointer-events: none; }
+.head p { font-size: clamp(16px, 1.25vw, 20px); line-height: 1.45; margin-top: 12px; }
+.controls { padding-top: 18px; display: grid; gap: 6px; justify-items: start; }
 .controls > * { pointer-events: auto; }
 .turns { display: flex; flex-wrap: wrap; gap: 12px; }
 .stage .btn { border-color: transparent; color: var(--ink); }
 .stage .btn.red { background: #b42d20; color: #fff; }
-.turns .btn { min-height: 56px; font-size: 18px; padding-inline: 24px; }
+.turns .btn { min-height: 54px; font-size: 18px; padding-inline: 24px; }
 .turns span { font-weight: 500; font-variant-numeric: tabular-nums; }
 .btn:disabled { opacity: 1; filter: saturate(.5) brightness(.8); }
+@media (max-height: 760px) { .turns .btn { min-height: 48px; font-size: 17px; } .controls { padding-top: 12px; gap: 2px; } }
 .purse { font-size: 17px; font-variant-numeric: tabular-nums; }
 .purse button { min-height: 44px; border: 0; background: none; padding: 0 4px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .purse .broke { background: var(--gold); color: var(--ink); border-radius: 99px; padding: 0 16px; text-decoration: none; }
@@ -211,6 +212,9 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   /* Title, machine with the toys in front of it, then the buttons on the table. */
   .stage { height: auto; min-height: 100svh; display: flex; flex-direction: column; padding-top: 60px; }
   .head, .controls, .place, .scene { position: relative; left: auto; bottom: auto; top: auto; width: auto; inset: auto; }
+  .head, .controls { margin: 0; }
+  .head p { text-wrap: pretty; }
+  .turns .todo, .turns .away { flex: 1 0 100%; min-height: 46px; }
   .head { padding: 0 20px; }
   .head h1 { font-size: clamp(30px, 8.6vw, 48px); padding-right: 0; }
   .head p { font-size: 16px; margin-top: 6px; }
@@ -238,7 +242,7 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   .filters:not(.open) > label:not(.find) { display: none; }
   .shelf { min-height: 92px; } .intro p { font-size: 16px; }
   .aisle ul { grid-template-columns: 1fr 1fr; }
-  .turns { gap: 8px; width: 100%; } .turns .btn { flex: 1; padding-inline: 8px; font-size: 16px; flex-direction: column; gap: 3px; min-height: 64px; }
+  .turns { gap: 8px; width: 100%; } .turns .btn:not(.todo, .away) { flex: 1; padding-inline: 8px; font-size: 16px; flex-direction: column; gap: 3px; min-height: 64px; }
   .purse { font-size: 15px; text-align: center; }
   body:has(.stage) .top { gap: 10px; padding-inline: 20px; } body:has(.stage) .top nav a { display: none; } body:has(.stage) .sound { width: auto; padding: 0; font-size: 14px; } body:has(.stage) .brand { font-size: 20px; }
   .name { font-size: 13px; }

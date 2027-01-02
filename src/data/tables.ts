@@ -13,7 +13,7 @@ const hue = (hex: string): number => {
 };
 
 const OWN: Record<string, TableTop> = {
-  'box-shards': { wall: '#4a6350', thing: { file: 'anvil', height: 0.95, at: [2.75, 0.2], turn: -0.5 } },
+  'box-shards': { wall: '#4a6350' },
 };
 
 /** The paint furthest from the colour of the machine, so that the two never melt together. */

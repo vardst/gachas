@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Combo } from '../data/primitives';
-import { getUnit } from '../data/roster';
+import { getUnit, roster } from '../data/roster';
 import { signFor } from '../data/signs';
 import { tableFor } from '../data/tables';
 import { themeFor } from '../data/themes';
@@ -34,7 +34,8 @@ function dress(stage: Stage, combo: Combo, s: EngineState): void {
  */
 function fit(stage: Stage, el: HTMLElement): void {
   const wide = el.clientWidth > 860;
-  stage.resize(el.clientWidth, el.parentElement!.clientHeight, el.offsetTop, el.clientHeight, wide ? 0.685 : 0.5, wide ? 0.63 : 1);
+  const words = el.parentElement!.querySelector<HTMLElement>('.controls')!;
+  stage.resize(el.clientWidth, el.parentElement!.clientHeight, el.offsetTop, el.clientHeight, wide ? 0.685 : 0.5, wide ? 0.63 : 1, wide ? words.offsetTop + words.offsetHeight + 8 : 0);
 }
 
 export default function Machine({ combo, type, game, nerd, flip }: {
@@ -95,6 +96,8 @@ export default function Machine({ combo, type, game, nerd, flip }: {
       fit(made, el);
       ro.observe(el);
       ro.observe(el.parentElement!);
+      ro.observe(el.parentElement!.querySelector('.controls')!);
+      ro.observe(el.parentElement!.querySelector('.head')!);
       setView('live');
     })();
     return () => { gone = true; ro.disconnect(); made?.destroy(); stage.current = null; };
@@ -157,7 +160,7 @@ export default function Machine({ combo, type, game, nerd, flip }: {
       <button className="nerd" role="switch" aria-checked={nerd} onClick={flip}>Stats for nerds<i /></button>
       <div className="head">
         <h1>{type.title.replace(' · ', '\u00a0· ').split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span>{w}</span></Fragment>)}</h1>
-        <p>{does}<br />{stands}</p>
+        <p>{does} {stands}</p>
       </div>
       <div className="scene" ref={box}>
         {view !== 'live' && <img className="still" src={machineImage(type.key)} alt={`The ${type.title} machine`} />}
@@ -176,10 +179,10 @@ export default function Machine({ combo, type, game, nerd, flip }: {
         <div className="turns">
           <button className="btn red" disabled={busy || broke} onClick={() => game.turn(1)}>Turn once<span>{num(game.price(1))}</span></button>
           <button className="btn" disabled={busy || !game.can(10)} onClick={() => game.turn(10)}>Turn ten times<span>{num(game.price(10))}</span></button>
+          {open && <button className="btn away" onClick={putAway}>{results.length === 1 ? 'Put it in the cabinet' : 'Put them in the cabinet'}</button>}
+          {todo && !busy && !open && <button className="btn todo" onClick={() => document.getElementById('choices')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' })}>{todo}</button>}
         </div>
-        <p className="purse">You have {money}. <button className={broke ? 'broke' : ''} disabled={busy} onClick={game.addMoney}>{more}</button></p>
-        {open && <button className="btn away" onClick={putAway}>{results.length === 1 ? 'Put it on the table' : 'Put them on the table'}</button>}
-        {todo && !busy && !open && <button className="btn todo" onClick={() => document.getElementById('choices')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' })}>{todo}</button>}
+        <p className="purse">You have {money}. {owned.length} of {roster.length} figures found. <button className={broke ? 'broke' : ''} disabled={busy} onClick={game.addMoney}>{more}</button></p>
       </div>
       {nerd && <dl className="rows">{nerdRows(combo, state).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       <nav className="place" aria-label="Where you are">
