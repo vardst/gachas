@@ -1,14 +1,10 @@
-// The table every machine stands on: a birch top against a painted wall, in daylight,
-// with room for one small thing that belongs to the machine.
+// The table every machine stands on: a birch top against a painted wall, in daylight.
 import * as THREE from 'three';
 import type { Kit } from './kit';
-import { model } from './models';
 
 export interface TableTop {
   /** Paint on the wall. Dark enough that cream lettering can be read on it. */
   wall: string;
-  /** A sculpted thing beside the machine: the file, its height, where it stands and how it is turned. */
-  thing?: { file: string; height: number; at: [number, number]; turn: number };
 }
 
 const WALL_Z = -3.6;
@@ -96,15 +92,4 @@ export function setTable(kit: Kit, scene: THREE.Scene, o: TableOptions): void {
   for (const t of [bump, fall, grain, wall.geometry, table.geometry]) kit.keep(t);
 
   touch(kit, kit.group, [0, 0], o.round ? [3.1, 3.1] : [3.5, 3.1], o.turn);
-  const { thing } = o.top;
-  if (thing) {
-    void model(`${import.meta.env.BASE_URL}table/${thing.file}.glb`, thing.height).then(g => {
-      g.position.set(thing.at[0], 0, thing.at[1]);
-      g.rotation.y = thing.turn;
-      const size = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
-      touch(kit, kit.group, [thing.at[0], thing.at[1]], [size.x * 1.1, size.z * 1.35]);
-      kit.group.add(g);
-      o.onChange();
-    }).catch(e => console.warn(`The ${thing.file} did not load.`, e));
-  }
 }

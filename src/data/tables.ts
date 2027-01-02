@@ -1,4 +1,4 @@
-// The wall behind each machine, and the thing that stands beside it.
+// The wall behind each machine.
 import type { TableTop } from '../three/table';
 import { themeFor } from './themes';
 

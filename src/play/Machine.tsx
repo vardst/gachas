@@ -13,7 +13,7 @@ import { machineImage, num, reason } from '../lib/words';
 import { HEAP } from '../three/machine';
 import { loadFonts, loadToyImage, paintSign } from '../three/sign';
 import { type Spot, Stage } from '../three/stage';
-import { worldFor } from '../three/worlds';
+import { insideFor } from '../data/insides';
 import { nerdRows, status, waiting } from './status';
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -51,7 +51,6 @@ export default function Machine({ combo, type, game, nerd, flip }: {
   const { state, results, busy, dismiss, setOpener } = game;
   const now = useRef(state);
   useEffect(() => { now.current = state; }, [state]);
-  const world = worldFor(type.key);
   const table = useMemo(() => tableFor(type.key), [type]);
   const place = placeOf(type.key);
   const owned = useMemo(() => Object.keys(state.owned), [state.owned]);
@@ -81,8 +80,8 @@ export default function Machine({ combo, type, game, nerd, flip }: {
       if (losses > 2) return;
       try {
         made = new Stage(canvas.current!, {
-          spec: { dist: combo.dist.id, theme, sign: paintSign(sign.lines, theme, pics), count: HEAP[combo.dist.id], filling: world.filling, handmade: true },
-          theme, world, table, reduced: calm(), onCrank: () => turn.current(),
+          spec: { dist: combo.dist.id, theme, sign: paintSign(sign.lines, theme, pics), count: HEAP[combo.dist.id], filling: insideFor(type.key).filling, handmade: true },
+          theme, table, reduced: calm(), onCrank: () => turn.current(),
           onLost: () => { setView(losses < 2 ? 'loading' : 'still'); setLosses(losses + 1); },
         });
       } catch (e) {
@@ -101,7 +100,7 @@ export default function Machine({ combo, type, game, nerd, flip }: {
       setView('live');
     })();
     return () => { gone = true; ro.disconnect(); made?.destroy(); stage.current = null; };
-  }, [combo, type, sign, world, table, losses]);
+  }, [combo, type, sign, table, losses]);
 
   useEffect(() => {
     setOpener(async (got, next) => {

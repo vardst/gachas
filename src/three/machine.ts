@@ -8,7 +8,7 @@ import { glass } from './glass';
 import { Pile, type Room } from './pile';
 import { paintPlate } from './sign';
 import { buildToy } from './toys';
-import type { Filling } from './worlds';
+import type { Filling } from '../data/insides';
 
 export interface MachineSpec {
   dist: DistId;

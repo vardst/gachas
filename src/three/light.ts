@@ -9,15 +9,6 @@ export function setUpRenderer(renderer: THREE.WebGLRenderer): void {
   renderer.shadowMap.type = THREE.PCFShadowMap;
 }
 
-/** Coloured lamps left and right of the machine, as in the world around it. */
-export function addGlow(scene: THREE.Scene, left: string, right: string, night: boolean): void {
-  ([[left, -1], [right, 1]] as const).forEach(([color, side]) => {
-    const lamp = new THREE.PointLight(color, night ? 24 : 7, 14, 1.7);
-    lamp.position.set(side * 3.6, 3.6, 1.6);
-    scene.add(lamp);
-  });
-}
-
 export function addLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, shadowSize = 1024): () => void {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.03);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { glass } from './glass';
-import type { Filling } from './worlds';
+import type { Filling } from '../data/insides';
 
 const half = new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
 const lower = half.clone().rotateX(Math.PI);
