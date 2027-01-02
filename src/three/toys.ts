@@ -411,5 +411,6 @@ export function buildToy(id: string): THREE.Group {
   build(kit, unit.color);
   const toy = new THREE.Group();
   toy.add(kit.group);
+  toy.userData.id = id;
   return toy;
 }

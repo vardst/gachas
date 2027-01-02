@@ -18,6 +18,8 @@ export interface MachineSpec {
   /** What is in the capsules, and the colour of the lamp inside the glass. */
   filling?: Filling;
   lamp?: string;
+  /** Painted by hand, for the table. */
+  handmade?: boolean;
 }
 
 function seeded(seed: number): () => number {
@@ -29,6 +31,22 @@ function seeded(seed: number): () => number {
 export const HEAP: Record<DistId, number> = { flat: 52, step_up: 52, box: 90, preview: 44, sugoroku: 38, wishlist: 52 };
 
 const W = 2.5, D = 2.1;
+
+/** Uneven paint. */
+function brushed(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d')!, rnd = seeded(9);
+  x.fillStyle = '#808080'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++) {
+    const up = rnd() > 0.5 ? 255 : 0, w = 8 + rnd() * 50, h = 1 + rnd() * 5;
+    x.fillStyle = `rgba(${up},${up},${up},${0.03 + rnd() * 0.06})`;
+    x.beginPath(); x.ellipse(rnd() * 256, rnd() * 256, w, h, rnd() * 0.3, 0, Math.PI * 2); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
 
 export class Machine {
   readonly group = new THREE.Group();
@@ -59,6 +77,11 @@ export class Machine {
     const { dist, theme } = spec;
     this.paint = new THREE.MeshPhysicalMaterial({ color: theme.body, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.22 });
     this.trim = new THREE.MeshPhysicalMaterial({ color: theme.trim, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.25 });
+    if (spec.handmade) {
+      // Brushed on by hand: duller, and never quite flat.
+      const bumps = brushed();
+      for (const m of [this.paint, this.trim]) { m.roughness = 0.58; m.clearcoat = 0.18; m.clearcoatRoughness = 0.45; m.bumpMap = bumps; m.bumpScale = 1.1; }
+    }
     const round = dist === 'sugoroku';
     const bodyH = 2.05;
     const glassH = dist === 'box' ? 2.3 : dist === 'preview' ? 1.5 : 1.75;

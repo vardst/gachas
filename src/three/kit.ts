@@ -43,6 +43,7 @@ export class Kit {
   readonly group = new THREE.Group();
   private readonly geos = new Map<string, THREE.BufferGeometry>();
   private readonly mats = new Map<string, THREE.MeshStandardMaterial>();
+  private readonly owned = new Map<string, THREE.Material>();
   private readonly loose: { dispose(): void }[] = [];
   private readonly moves: ((t: number) => void)[] = [];
   private seed = 7;
@@ -67,6 +68,14 @@ export class Kit {
     }
     return m;
   }
+  /** A material of any kind, made once. */
+  own<M extends THREE.Material>(key: string, make: () => M): M {
+    let m = this.owned.get(key) as M | undefined;
+    if (!m) { m = make(); this.owned.set(key, m); this.keep(m); }
+    return m;
+  }
+  /** Freed together with everything else. */
+  keep(d: { dispose(): void }): void { this.loose.push(d); }
   move(f: (t: number) => void): void { this.moves.push(f); }
   tick(t: number): void { for (const f of this.moves) f(t); }
   dispose(): void { [...this.geos.values(), ...this.mats.values(), ...this.loose].forEach(d => d.dispose()); }

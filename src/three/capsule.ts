@@ -35,7 +35,7 @@ export class Capsule {
 }
 
 /** The little thing that rattles inside each capsule. */
-function filling(kind: Filling): THREE.BufferGeometry {
+export function filling(kind: Filling): THREE.BufferGeometry {
   const flat = (draw: (s: THREE.Shape) => void) => {
     const s = new THREE.Shape(); draw(s);
     return new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelSize: 0.07, bevelThickness: 0.07, bevelSegments: 2, curveSegments: 10 }).center();

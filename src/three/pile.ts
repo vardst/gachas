@@ -17,6 +17,8 @@ export class Pile {
   private rest = 0;
   private clock = 0;
   private stir = 0;
+  /** Capsules that lean on something. Only those can stick; the others fall. */
+  private held: boolean[] = [];
 
   constructor(count: number, r: number, room: Room, random: () => number) {
     this.r = r;
@@ -57,6 +59,8 @@ export class Pile {
     while (this.clock >= STEP) { this.step(); this.clock -= STEP; }
     return true;
   }
+  /** Let everything fall and come to rest at once. */
+  settle(): void { for (let i = 0; i < 400 && this.moving; i++) this.step(); this.calm(); }
   private step(): void {
     const { pos, old, rot, r } = this;
     let motion = 0;
@@ -74,6 +78,7 @@ export class Pile {
       }
     }
     this.stir = Math.max(0, this.stir - STEP * 1.6);
+    this.held = pos.map(p => p.y <= this.room.floor + (this.room.kind === 'ball' ? this.room.y * 0.3 : 0) + r * 1.01);
     for (let k = 0; k < 5; k++) {
       for (let i = 0; i < pos.length; i++) {
         const a = pos[i];
@@ -83,6 +88,7 @@ export class Pile {
           const d2 = dx * dx + dy * dy + dz * dz;
           if (d2 >= 4 * r * r || d2 === 0) continue;
           const d = Math.sqrt(d2);
+          if (dy > 0) this.held[i] = true; else this.held[j] = true;
           const push = ((2 * r - d) / d) * 0.5;
           a.x += dx * push; a.y += dy * push; a.z += dz * push;
           b.x -= dx * push; b.y -= dy * push; b.z -= dz * push;
@@ -96,7 +102,7 @@ export class Pile {
       const move = Math.hypot(dx, p.y - o.y, dz);
       motion = Math.max(motion, move);
       // Friction: slow contacts stick, so the heap comes to rest.
-      if (move < 0.0011) o.lerp(p, 0.6);
+      if (move < 0.0011 && this.held[i]) o.lerp(p, 0.6);
       const roll = Math.hypot(dx, dz);
       if (roll > 0.0008) {
         spinAxis.set(dz, 0, -dx).normalize();

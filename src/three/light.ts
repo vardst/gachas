@@ -36,3 +36,38 @@ export function addLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, shad
   scene.add(sky, key, key.target);
   return () => { env.dispose(); pmrem.dispose(); key.dispose(); };
 }
+
+/** A room with one tall window on the left, for the shine on glass and paint. */
+function windowRoom(): THREE.Scene {
+  const room = new THREE.Scene();
+  const pane = (color: string, power: number, w: number, h: number, at: [number, number, number]) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
+    m.position.set(...at); m.lookAt(0, 0, 0); room.add(m);
+  };
+  room.add(new THREE.Mesh(new THREE.SphereGeometry(30, 24, 16), new THREE.MeshBasicMaterial({ color: '#8d887f', side: THREE.BackSide })));
+  pane('#f6f8ff', 9, 7, 13, [-14, 7, 7]);
+  pane('#fff4e4', 1.6, 12, 9, [13, 6, 10]);
+  pane('#c9a67c', 1, 40, 40, [0, -8, 0]);
+  return room;
+}
+
+/** Daylight from a window to the left of the table: one soft sun, and the room giving some of it back. */
+export function addDaylight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): () => void {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = windowRoom(), env = pmrem.fromScene(room, 0.02);
+  room.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
+  scene.environment = env.texture;
+  scene.environmentIntensity = 0.72;
+  const sun = new THREE.DirectionalLight('#fffaf0', 2.1);
+  sun.position.set(-7, 8.5, 8);
+  sun.target.position.set(0, 1.5, 0);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 9;
+  sun.shadow.blurSamples = 20;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6, bottom: -5, near: 1, far: 28 });
+  scene.add(sun, sun.target);
+  return () => { env.dispose(); pmrem.dispose(); sun.dispose(); };
+}

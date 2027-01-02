@@ -6,11 +6,15 @@ import { choicesFor, rulesFor } from '../engine/rules';
 import { SHARDS_PER_CRAFT, STEPS, TRACK_LENGTH, WISHLIST_MAX } from '../engine/types';
 import type { Gacha } from '../lib/useGacha';
 import { num, pct } from '../lib/words';
+import { fivesOut } from './status';
 
 const list = (units: Unit[]) => units.map(u => u.name).join(' or ');
 
-/** What the machine owes the visitor right now. Only the rules this machine has are shown. */
-export default function Meters({ combo, game }: { combo: Combo; game: Gacha }) {
+/**
+ * What the machine owes the visitor right now. Only the rules this machine has are shown, and
+ * without stats for nerds only those that ask for a choice.
+ */
+export default function Meters({ combo, game, nerd }: { combo: Combo; game: Gacha; nerd: boolean }) {
   const { state: s, busy } = game;
   const rules = rulesFor(combo);
   const { luck } = s;
@@ -20,12 +24,17 @@ export default function Meters({ combo, game }: { combo: Combo; game: Gacha }) {
   const odds = fiveOdds(luck, rules, base);
   const choices = choicesFor(combo, s.wishlist);
   const toFloor = Math.max(1, 10 - luck.sinceFour);
-  const toPity = rules.hardPity - luck.sinceFive;
+  const toPity = Math.max(1, rules.hardPity - luck.sinceFive);
   const nextPrize = 5 - (luck.tile % 5);
 
+  const sparkDue = rules.spark > 0 && s.spark >= rules.spark;
+  const shardsDue = rules.shards && s.shards >= SHARDS_PER_CRAFT;
+  const choice = dist === 'wishlist' || dist === 'step_up' || dist === 'box' || sparkDue || shardsDue;
+  if (!nerd && !choice) return null;
+
   return (
-    <section className="meters">
-      <h2>Where you stand</h2>
+    <section className="meters" id="choices">
+      <h2>{nerd ? 'Where you stand' : dist === 'step_up' ? 'The five steps' : dist === 'box' && !shardsDue ? 'The box' : 'Your choice'}</h2>
 
       {dist === 'wishlist' && (
         <Meter title={s.wishlist.length ? `${s.wishlist.length} of ${WISHLIST_MAX} on your wishlist` : 'Choose up to three toys'}
@@ -51,7 +60,7 @@ export default function Meters({ combo, game }: { combo: Combo; game: Gacha }) {
         </Meter>
       )}
 
-      {dist === 'preview' && (
+      {nerd && dist === 'preview' && (
         <Meter title="In the window" text="They drop from left to right. A ten takes these three and seven you cannot see.">
           <ol className="window">
             {s.queue.map((p, i) => <li key={`${s.turns}-${i}`} className={`r${p.result.rarity}`}><img src={p.result.unit.image} alt="" /><b>{p.result.unit.name}</b> {p.result.rarity}★</li>)}
@@ -59,7 +68,7 @@ export default function Meters({ combo, game }: { combo: Combo; game: Gacha }) {
         </Meter>
       )}
 
-      {dist === 'sugoroku' && (
+      {nerd && dist === 'sugoroku' && (
         <Meter title={`Tile ${luck.tile} of ${TRACK_LENGTH}`} text={`In ${nextPrize} ${nextPrize === 1 ? 'turn' : 'turns'}: ${(luck.tile + nextPrize) % 10 === 0 ? `a 5★${rules.featuredFive.length ? `, ${list(rules.featuredFive)}` : ''}` : 'a 4★ or better'}.`}>
           <Bar value={luck.tile} max={TRACK_LENGTH} marks={[10, 20, 30]} />
         </Meter>
@@ -74,7 +83,7 @@ export default function Meters({ combo, game }: { combo: Combo; game: Gacha }) {
         </Meter>
       )}
 
-      {rules.hardPity > 0 && (
+      {nerd && rules.hardPity > 0 && !fivesOut(combo, s) && (
         <Meter title={toPity === 1 ? 'The next turn is a 5★' : `5★ for certain within ${toPity} turns`}
           text={rules.softPity === 0 ? `The odds stay at ${pct(odds)} until then.`
             : luck.sinceFive >= rules.softPity ? `Soft pity is on. The next turn has a ${pct(odds)} chance.`
@@ -83,34 +92,34 @@ export default function Meters({ combo, game }: { combo: Combo; game: Gacha }) {
         </Meter>
       )}
 
-      {rules.rateUp > 0 && dist !== 'wishlist' && (
+      {nerd && rules.rateUp > 0 && dist !== 'wishlist' && (
         <Meter title={luck.carryOver ? `The next 5★ is ${list(rules.featuredFive)}` : `${pct(rateUpOdds(luck, rules))} chance that a 5★ is ${list(rules.featuredFive)}`}
           text={luck.carryOver ? 'You lost the last flip, so this one is owed to you.'
             : rules.adaptive ? 'Lose the flip and the next one is owed to you. Each loss in a row also adds 10% to the next flip.'
             : 'Lose the flip and the next one is owed to you.'} />
       )}
 
-      {rules.floor && dist !== 'sugoroku' && (
+      {nerd && rules.floor && dist !== 'sugoroku' && (
         <Meter title={toFloor === 1 ? 'The next turn is a 4★ or better' : `4★ or better within ${toFloor} turns`}>
           <Bar value={Math.min(9, luck.sinceFour)} max={10} dots />
         </Meter>
       )}
 
-      {rules.spark > 0 && (
+      {(nerd || sparkDue) && rules.spark > 0 && (
         <Meter title={`${num(s.spark)} of ${rules.spark} towards a spark`} text={`One per turn. ${rules.spark} buy ${choices.length === 1 ? list(choices) : 'the 5★ you want'}.`}>
           <Bar value={s.spark} max={rules.spark} />
           {s.spark >= rules.spark && <Trade choices={choices} busy={busy} verb="Take" onPick={game.spark} />}
         </Meter>
       )}
 
-      {rules.shards && (
+      {(nerd || shardsDue) && rules.shards && (
         <Meter title={`${num(s.shards)} of ${SHARDS_PER_CRAFT} shards`} text={`Duplicates pay 1, 3 or 25 shards by rarity. ${SHARDS_PER_CRAFT} make ${choices.length === 1 ? list(choices) : 'the 5★ you want'}.`}>
           <Bar value={s.shards} max={SHARDS_PER_CRAFT} />
           {s.shards >= SHARDS_PER_CRAFT && <Trade choices={choices} busy={busy} verb="Make" onPick={game.craft} />}
         </Meter>
       )}
 
-      {!rules.floor && dist === 'flat' && (
+      {nerd && !rules.floor && dist === 'flat' && (
         <Meter title={`${pct(rules.five)}, every single turn`} text={`${luck.sinceFive > 0 ? `${luck.sinceFive} turns without a 5★ so far, and it makes no difference.` : 'No pity, no floor, no memory.'}`} />
       )}
     </section>
