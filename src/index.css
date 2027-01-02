@@ -253,3 +253,9 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   .held b { width: 100%; text-align: center; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+/* Small desktop windows: three buttons still share a row, so the scene keeps its size. */
+@media (min-width: 761px) and (max-width: 1279px) {
+  .turns { gap: 8px; width: 60vw; }
+  .turns .btn { padding-inline: 16px; font-size: 15px; white-space: nowrap; }
+}
