@@ -17,7 +17,7 @@ const FAMILY: Record<string, Theme> = {
   batch:  { body: '#6FB552', trim: CREAM, sign: CREAM, ink: '#3E7A2A', capsules: ['#6FB552', '#F4C534', '#F08A5D', '#F4F1E6'] },
   pity:   { body: '#4B93D1', trim: CREAM, sign: CREAM, ink: '#2767A3', capsules: ['#4B93D1', '#F4C534', '#F4F1E6', '#F2695C'] },
   spark:  { body: '#EE7FA0', trim: CREAM, sign: CREAM, ink: '#B93F66', capsules: ['#EE7FA0', '#8FD3C8', '#F7D65A', '#F4F1E6'] },
-  shards: { body: '#F0A430', trim: CREAM, sign: CREAM, ink: '#A85F0A', capsules: ['#F0A430', '#4FB0AE', '#E4573D', '#F4F1E6'] },
+  shards: { body: '#E98F28', trim: CREAM, sign: CREAM, ink: '#A85F0A', capsules: ['#E9A030', '#4FB0AE', '#E4573D', '#F4F1E6'] },
   full:   { body: '#8C6BC8', trim: '#F7D65A', sign: CREAM, ink: '#5E3FA0', capsules: ['#8C6BC8', '#F7D65A', '#EE7FA0', '#6FC3B8'] },
 };
 

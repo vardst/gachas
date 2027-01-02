@@ -1,12 +1,11 @@
 import { useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { banners, combos, currencies, getCombo, guarantees, type Combo } from '../data/primitives';
-import { ALL_TYPES, combosForType } from '../data/types';
 import { roster } from '../data/roster';
 import { rulesFor } from '../engine/rules';
 import Meters from '../play/Meters';
 import Machine from '../play/Machine';
-import { worldFor } from '../three/worlds';
+import { useNerd } from '../lib/useNerd';
 import { useGacha } from '../lib/useGacha';
 import { measuredFor, NET_NAMES, num, pct, reason, typeOf, variant } from '../lib/words';
 
@@ -25,14 +24,13 @@ export default function Play() {
 function Table({ combo }: { combo: Combo }) {
   const game = useGacha(combo);
   const { state } = game;
+  const [nerd, flip] = useNerd();
   const type = typeOf(combo);
   const rules = rulesFor(combo);
+  const found = Object.keys(state.owned).length;
   const { average, ninety } = measuredFor(combo.slug);
   const navigate = useNavigate();
   const go = (want: Parameters<typeof variant>[1]) => navigate(`/play/${variant(combo, want).slug}`, { replace: true });
-  const keys = Object.keys(ALL_TYPES);
-  const at = keys.indexOf(type.key);
-  const near = (d: number) => ALL_TYPES[keys[(at + d + keys.length) % keys.length]];
   const same = combos.filter(c => c.dist.id === combo.dist.id);
   const offers = (pick: (c: Combo) => string) => new Set(same.map(pick));
   const inBanner = offers(c => c.banner.id), inNet = offers(c => c.guarantee.id), inMoney = offers(c => c.currency.id);
@@ -40,28 +38,19 @@ function Table({ combo }: { combo: Combo }) {
   useEffect(() => { document.title = `${type.title} · Gacha Lab`; return () => { document.title = 'Gacha Lab'; }; }, [type.title]);
 
   return (
-    <main className="play" data-night={worldFor(type.key).night || undefined}>
-      <Machine combo={combo} type={type} game={game} />
+    <main className="play">
+      <Machine combo={combo} type={type} game={game} nerd={nerd} flip={flip} />
 
       <div className="panel">
-        <h1>{type.title}</h1>
         <p className="lead">{type.flavor}</p>
 
-        <Meters combo={combo} game={game} />
+        <Meters combo={combo} game={game} nerd={nerd} />
 
         <section>
           <h2>Your toys</h2>
-          <p>{Object.keys(state.owned).length} of {roster.length} found{state.turns > 0 && <> in {num(state.turns)} {state.turns === 1 ? 'turn' : 'turns'}, worth {num(state.spent)} coins</>}.</p>
-          <ul className="toys">
-            {roster.map(u => {
-              const n = state.owned[u.id] ?? 0;
-              return (
-                <li key={u.id} className={n ? `got r${u.rarity}` : `r${u.rarity}`} title={`${u.name}, ${u.rarity}★`}>
-                  <img src={u.image} alt={n ? `${u.name}, ${u.rarity} star, ${n} owned` : `${u.rarity} star toy, not found yet`} width={320} height={320} loading="lazy" />
-                  {n > 1 && <b>×{n}</b>}
-                </li>
-              );
-            })}
+          <p>{found} of {roster.length} stand in the cabinet{state.turns > 0 && <>, from {num(state.turns)} {state.turns === 1 ? 'turn' : 'turns'} worth {num(state.spent)} coins</>}.</p>
+          <ul className="sr">
+            {roster.filter(u => state.owned[u.id]).map(u => <li key={u.id}>{u.name}, {u.rarity} star, {state.owned[u.id]} owned</li>)}
           </ul>
           {state.history.length > 0 && (
             <details>
@@ -76,7 +65,7 @@ function Table({ combo }: { combo: Combo }) {
           {state.turns > 0 && <button className="btn" disabled={game.busy} onClick={game.reset}>Start over</button>}
         </section>
 
-        <section>
+        {nerd && <section>
           <h2>How kind is it?</h2>
           <dl className="facts">
             <div><dt>{num(average)}</dt><dd>turns for a 5★ on average</dd></div>
@@ -89,7 +78,7 @@ function Table({ combo }: { combo: Combo }) {
             {combo.example && <li>Seen in {combo.example}.</li>}
             {combo.notes.map(n => <li key={n}>{n}</li>)}
           </ul>
-        </section>
+        </section>}
 
         <section>
           <h2>Change the rules</h2>
@@ -112,11 +101,6 @@ function Table({ combo }: { combo: Combo }) {
           </div>
           <p className="small">{combo.banner.desc}. {combo.currency.desc}. Changing a rule starts a fresh machine.</p>
         </section>
-
-        <nav className="next" aria-label="Other machines">
-          <Link to={`/play/${combosForType(near(-1).key)[0].slug}`}>← {near(-1).title}</Link>
-          <Link to={`/play/${combosForType(near(1).key)[0].slug}`}>{near(1).title} →</Link>
-        </nav>
       </div>
     </main>
   );

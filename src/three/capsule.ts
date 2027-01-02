@@ -1,17 +1,16 @@
 import * as THREE from 'three';
-import type { Filling } from './worlds';
+import { glass } from './glass';
+import type { Filling } from '../data/insides';
 
 const half = new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
 const lower = half.clone().rotateX(Math.PI);
 const band = new THREE.CylinderGeometry(1.035, 1.035, 0.12, 40, 1, true);
 
 export function lidMaterial(): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
-    color: '#ffffff', transparent: true, opacity: 0.3, roughness: 0.06, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide,
-  });
+  return glass(0.12, 0.8, THREE.DoubleSide, 1.8);
 }
 export function shellMaterial(color = '#ffffff'): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.1, side: THREE.DoubleSide });
+  return new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.1, side: THREE.DoubleSide });
 }
 
 /** One big capsule that can come apart. */
@@ -35,7 +34,7 @@ export class Capsule {
 }
 
 /** The little thing that rattles inside each capsule. */
-function filling(kind: Filling): THREE.BufferGeometry {
+export function filling(kind: Filling): THREE.BufferGeometry {
   const flat = (draw: (s: THREE.Shape) => void) => {
     const s = new THREE.Shape(); draw(s);
     return new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelSize: 0.07, bevelThickness: 0.07, bevelSegments: 2, curveSegments: 10 }).center();
