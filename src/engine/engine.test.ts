@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { combos, getCombo, type Combo } from '../data/primitives';
 import { fiveStars, threeStars } from '../data/roster';
 import {
-  addMoney, canAfford, craft, fiveOdds, measure, newState, priceOf, pull, redeemSpark, refillBox, toggleWish,
+  addMoney, canAfford, craft, fiveOdds, measure, newState, pickSpark, priceOf, pull, redeemSpark, refillBox, toggleWish,
 } from './engine';
 import measured from '../data/measured.json';
+import { oddsNow } from '../play/status';
 import { RNG } from './rng';
 import { BOX_SIZE, boxCounts, choicesFor, rulesFor } from './rules';
 import { PULL_COST, SHARDS_PER_CRAFT, START_TICKETS, STEPS, type EngineState, type PullResult } from './types';
@@ -81,6 +82,19 @@ describe('odds', () => {
       if (pull(rng, s, c, 1)[0].rarity === 5) fives++;
     }
     expect(fives).toBeGreaterThan(70);
+  });
+});
+
+describe('the odds on the wall', () => {
+  it('are certain when the next turn is', () => {
+    for (const slug of ['preview-limited-pure-single', 'sugoroku-limited-pure-single']) {
+      const c = combo(slug), { rng, s } = start(c, 5);
+      for (let i = 0; i < 2000; i++) {
+        const odds = oddsNow(c, s), got = pull(rng, s, c, 1)[0];
+        if (odds === 1) expect(got.rarity, slug).toBe(5);
+        if (odds === 0) expect(got.rarity, slug).not.toBe(5);
+      }
+    }
   });
 });
 
@@ -191,8 +205,19 @@ describe('spark and shards', () => {
     expect(s.spark).toBe(0);
     expect(redeemSpark(s, c, 'vesper')).toBeNull();
   });
-  it('only offers featured toys on a featured banner', () => {
-    expect(choicesFor(combo('flat-fes-spark_only-single'), []).map(u => u.id)).toEqual(['aria', 'kestrel']);
+  it('spark buys any 5★, also on a featured banner, and remembers the choice', () => {
+    const c = combo('flat-limited-spark_pity-single');
+    const { rng, s } = start(c);
+    pickSpark(s, 'tessera');
+    for (let i = 0; i < 30; i++) pull(rng, s, c, 10);
+    expect(s.sparkPick).toBe('tessera');
+    expect(redeemSpark(s, c, 'ion')).toBeNull();
+    expect(redeemSpark(s, c, 'tessera')?.unit.id).toBe('tessera');
+    pickSpark(s, 'tessera');
+    expect(s.sparkPick).toBeNull();
+  });
+  it('shards only make featured toys on a featured banner', () => {
+    expect(choicesFor(combo('flat-fes-shards_pity-single'), []).map(u => u.id)).toEqual(['aria', 'kestrel']);
   });
   it('shards come from duplicates only', () => {
     const c = combo('flat-standard-shards-single');

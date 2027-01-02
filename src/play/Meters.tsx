@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Combo } from '../data/primitives';
-import { fiveStars, type Unit } from '../data/roster';
+import { fiveStars, getUnit, type Unit } from '../data/roster';
 import { fiveOdds, rateUpOdds } from '../engine/engine';
 import { choicesFor, rulesFor } from '../engine/rules';
 import { SHARDS_PER_CRAFT, STEPS, TRACK_LENGTH, WISHLIST_MAX } from '../engine/types';
@@ -27,9 +27,9 @@ export default function Meters({ combo, game, nerd }: { combo: Combo; game: Gach
   const toPity = Math.max(1, rules.hardPity - luck.sinceFive);
   const nextPrize = 5 - (luck.tile % 5);
 
-  const sparkDue = rules.spark > 0 && s.spark >= rules.spark;
+  const picked = s.sparkPick ? getUnit(s.sparkPick) : undefined;
   const shardsDue = rules.shards && s.shards >= SHARDS_PER_CRAFT;
-  const choice = dist === 'wishlist' || dist === 'step_up' || dist === 'box' || sparkDue || shardsDue;
+  const choice = dist === 'wishlist' || dist === 'step_up' || dist === 'box' || rules.spark > 0 || shardsDue;
   if (!nerd && !choice) return null;
 
   return (
@@ -105,10 +105,16 @@ export default function Meters({ combo, game, nerd }: { combo: Combo; game: Gach
         </Meter>
       )}
 
-      {(nerd || sparkDue) && rules.spark > 0 && (
-        <Meter title={`${num(s.spark)} of ${rules.spark} towards a spark`} text={`One per turn. ${rules.spark} buy ${choices.length === 1 ? list(choices) : 'the 5★ you want'}.`}>
+      {rules.spark > 0 && (
+        <Meter title={picked ? `Your spark: ${picked.name}` : 'Choose your spark'}
+          text={`Every turn counts. ${rules.spark} of them buy the 5★ you choose, and you have ${num(s.spark)}. You can change your mind at any time.`}>
           <Bar value={s.spark} max={rules.spark} />
-          {s.spark >= rules.spark && <Trade choices={choices} busy={busy} verb="Take" onPick={game.spark} />}
+          <div className="choices">
+            {fiveStars.map(u => (
+              <button key={u.id} className="toy-btn" aria-pressed={s.sparkPick === u.id} disabled={busy} onClick={() => game.pickSpark(u.id)}><img src={u.image} alt="" />{u.name}</button>
+            ))}
+          </div>
+          {picked && s.spark >= rules.spark && <button className="btn red" disabled={busy} onClick={() => game.spark(picked.id)}>Take {picked.name}</button>}
         </Meter>
       )}
 

@@ -11,7 +11,7 @@ import { addDaylight, setUpRenderer } from './light';
 import { capsuleColor, Machine, type MachineSpec } from './machine';
 import { Cabinet } from './cabinet';
 import { setTable, type TableTop } from './table';
-import { buildToy, forgetToys } from './toys';
+import { buildToy, forgetToys, loadToy } from './toys';
 
 /** Where a revealed toy stands, as shares of the stage. */
 export interface Spot { x: number; y: number; size: number }
@@ -93,7 +93,7 @@ export class Stage {
     this.cam.add(this.show);
     this.machine.group.rotation.y = TURN;
     setTable(this.kit, this.scene, { top: opt.table, turn: TURN, round: opt.spec.dist === 'sugoroku', onChange: () => this.wake() });
-    this.collection = new Cabinet(this.kit, opt.theme.body, opt.theme.trim, ({ sugoroku: 0.3, preview: 0.12 } as Partial<Record<string, number>>)[opt.spec.dist]);
+    this.collection = new Cabinet(this.kit, opt.theme.body, opt.theme.trim, ({ sugoroku: 0.3, preview: 0.12 } as Partial<Record<string, number>>)[opt.spec.dist] ?? 0, () => this.wake());
     this.scene.add(this.collection.group);
 
     this.veil = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: new THREE.Color(opt.table.wall).multiplyScalar(0.8), transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
@@ -155,6 +155,7 @@ export class Stage {
     cancelAnimationFrame(this.raf);
     window.clearInterval(this.guard);
     this.finishAll();
+    this.collection.close();
     const c = this.canvas;
     c.removeEventListener('webglcontextlost', this.onLost);
     c.removeEventListener('pointerdown', this.onDown);
@@ -191,6 +192,7 @@ export class Stage {
     }
   }
   private async run(results: PullResult[], left: number | null, after: () => void): Promise<Spot[]> {
+    const here = Promise.all(results.map(r => loadToy(r.unit.id)));
     await this.clear();
     const ten = results.length > 1;
     const crank = this.machine.crank;
@@ -211,6 +213,7 @@ export class Stage {
     if (this.opt.reduced || this.thrift > 1) { this.machine.pile.shake(1.1); this.machine.pile.settle(); this.machine.sync(); }
     after();
 
+    await here;
     const spots = this.grid(results.length);
     this.shown = results.map((r, i) => {
       const capsule = new Capsule(capsuleColor(r.rarity, this.opt.theme.capsules, r.unit.name.length + i), r.rarity === 5);

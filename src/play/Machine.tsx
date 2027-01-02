@@ -14,7 +14,7 @@ import { HEAP } from '../three/machine';
 import { loadFonts, loadToyImage, paintSign } from '../three/sign';
 import { type Spot, Stage } from '../three/stage';
 import { insideFor } from '../data/insides';
-import { nerdRows, status, waiting } from './status';
+import { nerdRows, sparkReady, status, waiting } from './status';
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -22,8 +22,8 @@ function dress(stage: Stage, combo: Combo, s: EngineState): void {
   const m = stage.machine;
   if (combo.dist.id === 'step_up') m.setStep(s.step);
   if (combo.dist.id === 'sugoroku') m.setTile(s.luck.tile);
-  if (combo.dist.id === 'wishlist') m.setSlots(s.wishlist);
-  if (combo.dist.id === 'preview') m.setSlots(s.queue.map(p => p.result.unit.id), s.queue.map(p => p.result.rarity));
+  if (combo.dist.id === 'wishlist') void m.setSlots(s.wishlist).then(() => stage.wake());
+  if (combo.dist.id === 'preview') m.setSlots(s.queue.map(p => p.result.unit.id), s.queue.map(p => p.result.rarity)).then(() => stage.wake());
   if (combo.dist.id === 'box') m.setCount(s.luck.box.length);
   stage.wake();
 }
@@ -145,7 +145,7 @@ export default function Machine({ combo, type, game, nerd, flip }: {
   const more = combo.currency.id === 'tickets' ? 'Add 50 tickets' : combo.currency.id === 'dual' ? 'Buy 16,000 paid coins' : 'Add 16,000 coins';
 
   const [does, stands] = status(combo, state);
-  const todo = waiting(combo, state);
+  const todo = waiting(combo, state), prize = sparkReady(combo, state);
   const unit = told ? getUnit(told.id) : undefined;
   const point = (e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
@@ -179,6 +179,7 @@ export default function Machine({ combo, type, game, nerd, flip }: {
           <button className="btn red" disabled={busy || broke} onClick={() => game.turn(1)}>Turn once<span>{num(game.price(1))}</span></button>
           <button className="btn" disabled={busy || !game.can(10)} onClick={() => game.turn(10)}>Turn ten times<span>{num(game.price(10))}</span></button>
           {open && <button className="btn away" onClick={putAway}>{results.length === 1 ? 'Put it in the cabinet' : 'Put them in the cabinet'}</button>}
+          {prize && !busy && !open && <button className="btn todo" onClick={() => game.spark(prize.id)}>Take {prize.name} for your spark</button>}
           {todo && !busy && !open && <button className="btn todo" onClick={() => document.getElementById('choices')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' })}>{todo}</button>}
         </div>
         <p className="purse">You have {money}. {owned.length} of {roster.length} figures found. <button className={broke ? 'broke' : ''} disabled={busy} onClick={game.addMoney}>{more}</button></p>

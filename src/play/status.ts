@@ -1,5 +1,6 @@
 import type { Combo } from '../data/primitives';
 import { fiveOdds } from '../engine/engine';
+import { getUnit } from '../data/roster';
 import { rulesFor } from '../engine/rules';
 import { SHARDS_PER_CRAFT, STEPS, TRACK_LENGTH, WISHLIST_MAX, type EngineState } from '../engine/types';
 import { measuredFor, num, pct } from '../lib/words';
@@ -8,17 +9,26 @@ const turns = (n: number) => (n === 1 ? '1 turn' : `${num(n)} turns`);
 /** A box whose 5★ toys are all out has none left to promise. */
 export const fivesOut = (combo: Combo, s: EngineState) => combo.dist.id === 'box' && s.luck.box.length > 0 && !s.luck.box.some(u => u.rarity === 5);
 
-function oddsNow(combo: Combo, s: EngineState): number {
+export function oddsNow(combo: Combo, s: EngineState): number {
+  // The next capsule of a preview machine is already drawn, and every tenth tile pays a 5★.
+  if (combo.dist.id === 'preview' && s.queue.length) return s.queue[0].result.rarity === 5 ? 1 : 0;
+  if (combo.dist.id === 'sugoroku' && s.luck.tile % 10 === 9) return 1;
   const rules = rulesFor(combo), { box } = s.luck;
   return fiveOdds(s.luck, rules, combo.dist.id === 'box' && box.length ? box.filter(u => u.rarity === 5).length / box.length : rules.five);
 }
 
-/** What this machine does, and how things stand, in two short lines. */
+/** What this machine does, and how things stand, in short lines. */
 export function status(combo: Combo, s: EngineState): [string, string] {
+  const [does, stands] = basics(combo, s), { spark } = rulesFor(combo);
+  if (!spark || !s.sparkPick) return [does, stands];
+  const name = getUnit(s.sparkPick)!.name, left = spark - s.spark;
+  return [does, `${stands} ${left > 0 ? `${turns(left)} more and ${name} is yours.` : `${name} is yours to take.`}`];
+}
+function basics(combo: Combo, s: EngineState): [string, string] {
   const rules = rulesFor(combo), { luck } = s;
   const pity = Math.max(1, rules.hardPity - luck.sinceFive);
   const net = rules.hardPity ? (pity === 1 ? 'The next turn is a 5★.' : `A 5★ is certain within ${turns(pity)}.`)
-    : rules.spark ? `${num(rules.spark)} turns buy the 5★ you want.`
+    : rules.spark ? (s.sparkPick ? 'Every turn counts towards your spark.' : `${num(rules.spark)} turns buy the 5★ you want.`)
     : rules.floor ? 'Every ten turns hold a 4★ or better.' : 'No safety net.';
   switch (combo.dist.id) {
     case 'box': return ['90 capsules. Nothing goes back in.', luck.box.length ? `${luck.box.length} ${luck.box.length === 1 ? 'is' : 'are'} left.` : 'It is empty. The next turn opens a new box.'];
@@ -42,11 +52,14 @@ export function nerdRows(combo: Combo, s: EngineState): [string, string][] {
   return rows;
 }
 
+/** The 5★ that a full spark pays out right now. */
+export const sparkReady = (combo: Combo, s: EngineState) => { const { spark } = rulesFor(combo); return spark > 0 && s.spark >= spark && s.sparkPick ? getUnit(s.sparkPick)! : null; };
+
 /** Something only the visitor can decide, if there is anything. */
 export function waiting(combo: Combo, s: EngineState): string | null {
   const rules = rulesFor(combo);
   if (combo.dist.id === 'wishlist' && s.wishlist.length < WISHLIST_MAX) return s.wishlist.length ? 'Choose more toys' : 'Choose your toys';
   if (rules.shards && s.shards >= SHARDS_PER_CRAFT) return 'Make a 5★ from shards';
-  if (rules.spark && s.spark >= rules.spark) return 'Take a 5★ for your spark';
+  if (rules.spark && !s.sparkPick) return 'Choose your spark';
   return null;
 }

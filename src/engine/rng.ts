@@ -1,7 +1,7 @@
 // Mulberry32 PRNG — deterministic and seedable for replay.
 export class RNG {
   private state: number;
-  constructor(seed: number = Date.now() >>> 0) {
+  constructor(seed: number = crypto.getRandomValues(new Uint32Array(1))[0]) {
     this.state = seed >>> 0;
   }
   next(): number {

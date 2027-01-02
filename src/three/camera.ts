@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CABINET_TOP, CABINET_X, CABINET_Z } from './cabinet';
+import { CABINET_TOP } from './cabinet';
 
 /** Point the camera at a machine of a given height so that all of it fits. */
 export function frame(cam: THREE.PerspectiveCamera, top: number, width: number, aspect: number, margin = 1.08): void {
@@ -31,7 +31,7 @@ export function frameTable(cam: THREE.PerspectiveCamera, top: number, aspect: nu
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     // The knob of the domes. Stepping back lowers it, because the table keeps its place.
-    if (front || (1 - new THREE.Vector3(CABINET_X, CABINET_TOP, CABINET_Z).project(cam).y) / 2 > clear) break;
+    if (front || (1 - CABINET_TOP.clone().project(cam).y) / 2 > clear) break;
     high += 0.25;
   }
 }
