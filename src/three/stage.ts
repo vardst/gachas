@@ -5,6 +5,7 @@ import type { PullResult } from '../engine/types';
 import { play } from '../lib/sound';
 import { frame, frameTable } from './camera';
 import { Capsule } from './capsule';
+import { Develop } from './develop';
 import { Kit } from './kit';
 import { addDaylight, addGlow, addLight, setUpRenderer } from './light';
 import { capsuleColor, Machine, type MachineSpec } from './machine';
@@ -30,7 +31,7 @@ interface Shown { toy: THREE.Group; capsule: Capsule; spot: THREE.Vector3; size:
 const TAU = Math.PI * 2;
 const NEAR = 7;
 /** On the table a machine is turned a little, so that its side can be seen. */
-const TURN = -0.36;
+const TURN = -0.2;
 /** Seconds between two pictures of the world while nobody touches the machine. */
 const IDLE = 1 / 30;
 
@@ -59,6 +60,7 @@ export class Stage {
   private readonly canvas: HTMLCanvasElement;
   private readonly opt: StageOptions;
   private readonly dropLight: () => void;
+  private readonly develop: Develop | null = null;
   private tweens: Tween[] = [];
   private bits: Bit[] = [];
   private shown: Shown[] = [];
@@ -96,15 +98,18 @@ export class Stage {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     setUpRenderer(this.renderer);
     this.turn = opt.table ? TURN : 0;
-    this.dropLight = (opt.table ? addDaylight : addLight)(this.scene, this.renderer);
+    if (opt.table) {
+      const { sun, drop } = addDaylight(this.scene, this.renderer);
+      this.dropLight = drop;
+      this.develop = new Develop(this.renderer, this.scene, this.cam, sun);
+    } else this.dropLight = addLight(this.scene, this.renderer);
     this.machine = new Machine(opt.spec);
     this.scene.add(this.machine.group, this.cam);
     this.cam.add(this.show);
     this.machine.group.rotation.y = this.turn;
     if (opt.table) {
-      this.renderer.shadowMap.type = THREE.VSMShadowMap;
       setTable(this.kit, this.scene, { top: opt.table, turn: this.turn, round: opt.spec.dist === 'sugoroku', onChange: () => this.wake() });
-      this.collection = new Cabinet(this.kit, opt.theme.body, opt.theme.trim);
+      this.collection = new Cabinet(this.kit, opt.theme.body, opt.theme.trim, ({ sugoroku: 0.3, preview: 0.12 } as Partial<Record<string, number>>)[opt.spec.dist]);
       this.scene.add(this.collection.group);
     } else this.buildWorld(opt.world);
 
@@ -181,10 +186,14 @@ export class Stage {
     this.collection?.arrange(front);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 1, 0.75, 0.6][this.thrift]));
     this.renderer.setSize(w, h, false);
+    this.develop?.resize();
     if (this.opt.table) frameTable(this.cam, this.machine.top, w / inner, front, at, clear / inner); else frame(this.cam, this.machine.top, 3.5, w / inner, 1.1);
     this.cam.setViewOffset(w, inner, (0.5 - at) * w, -top, w, h);
     const { fog } = this.scene;
     if (fog instanceof THREE.Fog) { fog.near = this.cam.position.z + 4; fog.far = this.cam.position.z + 34; }
+    // On a narrow screen the cabinet stands well in front of the machine, and both must be sharp.
+    if (this.develop) this.develop.lens = front ? 0.05 : 0.23;
+    if (this.develop) this.develop.focus = this.cam.position.distanceTo(new THREE.Vector3(0, this.machine.top / 2, front ? 3 : 0.7));
     this.layout();
     this.wake();
   }
@@ -203,6 +212,7 @@ export class Stage {
     c.removeEventListener('pointerleave', this.onLeave);
     document.removeEventListener('visibilitychange', this.onVisible);
     this.dropLight();
+    this.develop?.dispose();
     this.kit.dispose();
     forgetToys();
     this.renderer.dispose();
@@ -262,11 +272,11 @@ export class Stage {
     });
     if (this.opt.reduced) {
       this.veil.visible = true;
-      this.veil.material.opacity = 0.96;
+      this.veil.material.opacity = 0.992;
       this.shown.forEach(s => { s.toy.visible = true; s.toy.position.copy(s.spot); s.toy.scale.setScalar(s.size); });
     } else {
       const fly = this.shown.map((s, i) => this.deliver(s, i, ten));
-      this.fadeVeil(0.96, 0.45, ten ? 0.15 : 0.5);
+      this.fadeVeil(0.992, 0.45, ten ? 0.15 : 0.5);
       await Promise.all(fly);
       await Promise.all(results.map((r, i) => this.open(this.shown[i], r, ten ? i * 0.11 : 0, ten)));
     }
@@ -531,8 +541,12 @@ export class Stage {
       if (this.dirty) this.renderer.shadowMap.needsUpdate = true;
       this.since = 0;
       this.dirty = false;
-      this.renderer.render(this.scene, this.cam);
+      if (this.develop) this.develop.draw(); else this.renderer.render(this.scene, this.cam);
       if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).drawn = this.renderer.info.render;
+    } else if (this.develop && !this.develop.done && !this.busy && !this.shown.length && !this.grab && this.thrift < 2 && !document.hidden) {
+      this.develop.more(gap);
+      this.late = 0;
+      if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).developed = this.develop.done;
     }
   };
   /** A computer that cannot keep up gets a coarser picture, then a world that holds still. */
@@ -542,6 +556,7 @@ export class Stage {
     this.late = 0;
     this.thrift++;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 1, 0.75, 0.6][this.thrift]));
+    this.develop?.resize();
     this.wake();
   }
   /** Move every running animation on by `dt` seconds. */
@@ -613,7 +628,8 @@ export class Stage {
     }
     if (e.pointerType === 'mouse') {
       const box = this.canvas.getBoundingClientRect();
-      if (!this.opt.reduced) this.lookTo = ((e.clientX - box.left) / box.width - this.at) * (this.opt.table ? 0.16 : 0.32);
+      // On the table the machine stands still, so that its picture can develop.
+      if (!this.opt.reduced && !this.opt.table) this.lookTo = ((e.clientX - box.left) / box.width - this.at) * 0.32;
       this.canvas.style.cursor = this.busy || this.shown.length ? 'pointer' : this.crankAngle(e).near ? 'grab' : this.hits(e) ? 'pointer' : '';
     }
   };

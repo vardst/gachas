@@ -52,7 +52,7 @@ function windowRoom(): THREE.Scene {
 }
 
 /** Daylight from a window to the left of the table: one soft sun, and the room giving some of it back. */
-export function addDaylight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): () => void {
+export function addDaylight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): { sun: THREE.DirectionalLight; drop: () => void } {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room = windowRoom(), env = pmrem.fromScene(room, 0.02);
   room.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
@@ -63,11 +63,10 @@ export function addDaylight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
   sun.target.position.set(0, 1.5, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.radius = 9;
-  sun.shadow.blurSamples = 20;
+  sun.shadow.radius = 4;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -8.5, right: 7, top: 6, bottom: -6.5, near: 1, far: 28 });
+  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
   scene.add(sun, sun.target);
-  return () => { env.dispose(); pmrem.dispose(); sun.dispose(); };
+  return { sun, drop: () => { env.dispose(); pmrem.dispose(); sun.dispose(); } };
 }

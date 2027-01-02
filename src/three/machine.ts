@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { DistId } from '../data/primitives';
 import type { Theme } from '../data/themes';
 import { Capsule, CapsuleCrowd } from './capsule';
+import { glass } from './glass';
 import { Pile, type Room } from './pile';
 import { paintPlate } from './sign';
 import { buildToy } from './toys';
@@ -32,6 +33,12 @@ export const HEAP: Record<DistId, number> = { flat: 52, step_up: 52, box: 90, pr
 
 const W = 2.5, D = 2.1;
 
+/** House paint: a little duller than the colour on the screen. */
+export function matte(hex: string): THREE.Color {
+  const c = new THREE.Color(hex), h = { h: 0, s: 0, l: 0 };
+  c.getHSL(h);
+  return c.setHSL(h.h, h.s * 0.95, h.l * (h.l > 0.75 ? 0.985 : 0.97));
+}
 /** Uneven paint. */
 export function brushed(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -68,9 +75,7 @@ export class Machine {
   private readonly trim: THREE.MeshPhysicalMaterial;
   private readonly metal = new THREE.MeshStandardMaterial({ color: '#d9d4cb', roughness: 0.24, metalness: 0.9 });
   private readonly dark = new THREE.MeshStandardMaterial({ color: '#2a211d', roughness: 0.8 });
-  private readonly glass = new THREE.MeshPhysicalMaterial({
-    color: '#ffffff', transparent: true, opacity: 0.13, roughness: 0.03, clearcoat: 1, depthWrite: false,
-  });
+  private readonly glass = glass(0.05, 0.35);
 
   constructor(spec: MachineSpec) {
     this.spec = spec;
@@ -80,7 +85,7 @@ export class Machine {
     if (spec.handmade) {
       // Brushed on by hand: duller, and never quite flat.
       const bumps = brushed();
-      for (const m of [this.paint, this.trim]) { m.roughness = 0.58; m.clearcoat = 0.18; m.clearcoatRoughness = 0.45; m.bumpMap = bumps; m.bumpScale = 1.1; }
+      for (const m of [this.paint, this.trim]) { m.color = matte(m === this.paint ? theme.body : theme.trim); m.roughness = 0.58; m.clearcoat = 0.18; m.clearcoatRoughness = 0.45; m.bumpMap = bumps; m.bumpScale = 0.6; }
     }
     const round = dist === 'sugoroku';
     const bodyH = 2.05;
@@ -140,9 +145,10 @@ export class Machine {
   private buildLamp(y: number, round: boolean): void {
     const color = this.spec.lamp ?? '#fff3dc';
     const glow = new THREE.MeshBasicMaterial({ color, toneMapped: false });
-    if (round) this.add(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 32), glow, 0, y - 0.03, 0);
+    if (this.spec.handmade) { /* A painted model has no lamp to see, only a little light from above. */ }
+    else if (round) this.add(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 32), glow, 0, y - 0.03, 0);
     else for (const z of [-0.7, 0.7]) this.add(this.block(W - 0.5, 0.06, 0.1, 0.03), glow, 0, y, z);
-    const lamp = new THREE.PointLight(color, 5, 3.4, 1.6);
+    const lamp = new THREE.PointLight(color, this.spec.handmade ? 2.2 : 5, 3.4, 1.6);
     lamp.position.set(0, y - 0.25, 0.15);
     this.group.add(lamp);
   }
@@ -217,9 +223,7 @@ export class Machine {
     this.add(this.block(0.86, 0.66, 0.1, 0.05), this.paint, 0, hy, f + 0.01);
     this.add(new THREE.BoxGeometry(0.68, 0.5, 0.02), this.dark, 0, hy, f + 0.062);
     this.flap.position.set(0, hy + 0.24, f + 0.075);
-    const door = this.add(this.block(0.66, 0.46, 0.03, 0.014), new THREE.MeshPhysicalMaterial({
-      color: '#ffffff', transparent: true, opacity: 0.22, roughness: 0.15, clearcoat: 1,
-    }), 0, -0.23, 0, this.flap);
+    const door = this.add(this.block(0.66, 0.46, 0.03, 0.014), glass(0.04, 0.3), 0, -0.23, 0, this.flap);
     door.renderOrder = 4;
     this.group.add(this.flap);
     this.add(this.block(0.94, 0.07, 0.5, 0.03), this.paint, 0, hy - 0.33, f + 0.22);

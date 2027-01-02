@@ -147,7 +147,7 @@ export default function Machine({ combo, type, game, nerd, flip }: {
 
   const [does, stands] = status(combo, state);
   const todo = waiting(combo, state);
-  const unit = told && state.owned[told.id] ? getUnit(told.id) : undefined;
+  const unit = told ? getUnit(told.id) : undefined;
   const point = (e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
     const toy = stage.current?.toyAt(e) ?? null;
@@ -168,7 +168,7 @@ export default function Machine({ combo, type, game, nerd, flip }: {
       {open && view === 'live' && results.map((r, i) => spots[i] && (
         <Label key={i} spot={spots[i]} scene={box} one={results.length === 1} rarity={r.rarity} name={r.unit.name} why={reason(r)} />
       ))}
-      {unit && told && <p className="told" style={{ left: `${told.x * 100}%`, top: `${told.y * 100}%` }}>{unit.name} {unit.rarity}★{state.owned[unit.id] > 1 && ` ×${state.owned[unit.id]}`}</p>}
+      {unit && told && <p className="told" style={{ left: `${told.x * 100}%`, top: `${told.y * 100}%` }}>{unit.name} {unit.rarity}★{!state.owned[unit.id] && ', not won yet'}{state.owned[unit.id] > 1 && ` ×${state.owned[unit.id]}`}</p>}
       {open && view === 'still' && (
         <ul className="flat-results" onClick={putAway}>
           {results.map((r, i) => <li key={i} className={`r${r.rarity}`}><img src={r.unit.image} alt="" /><b>{r.unit.name}</b> {r.rarity}★</li>)}

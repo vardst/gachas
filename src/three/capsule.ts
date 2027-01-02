@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { glass } from './glass';
 import type { Filling } from './worlds';
 
 const half = new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -6,12 +7,10 @@ const lower = half.clone().rotateX(Math.PI);
 const band = new THREE.CylinderGeometry(1.035, 1.035, 0.12, 40, 1, true);
 
 export function lidMaterial(): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
-    color: '#ffffff', transparent: true, opacity: 0.3, roughness: 0.06, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide,
-  });
+  return glass(0.12, 0.8, THREE.DoubleSide, 1.8);
 }
 export function shellMaterial(color = '#ffffff'): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.1, side: THREE.DoubleSide });
+  return new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.1, side: THREE.DoubleSide });
 }
 
 /** One big capsule that can come apart. */

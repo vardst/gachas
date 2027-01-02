@@ -223,6 +223,8 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   .rows { position: relative; right: auto; top: auto; width: auto; gap: 0; margin: 4px 20px; color: var(--ink); text-align: left; }
   .opened .rows { visibility: visible; }
   .rows div { flex-direction: row; justify-content: space-between; gap: 20px; padding: 6px 0; border-top: 1.5px solid #2b211d40; } .rows dd { font-size: 16px; }
+  .name:not(.one) em { white-space: normal; width: 76px; margin-inline: auto; }
+  .opened .purse { color: var(--cream); }
   .place { justify-content: space-between; gap: 12px; padding: 4px 20px 8px; font-size: 14px; line-height: 1.2; }
   .place a { flex: 1; } .place a:last-child { justify-content: flex-end; text-align: right; }
   .nerd { top: 8px; right: 20px; font-size: 14px; gap: 8px; }

@@ -81,14 +81,14 @@ export function setTable(kit: Kit, scene: THREE.Scene, o: TableOptions): void {
   scene.add(kit.group);
   const bump = plaster(rnd), fall = falloff();
   bump.repeat.set(7, 3.5);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(44, 24), kit.own('wall', () => new THREE.MeshStandardMaterial({ color: new THREE.Color(o.top.wall).multiplyScalar(1.5), map: fall, bumpMap: bump, bumpScale: 1.6, roughness: 0.82 })));
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(44, 24), kit.own('wall', () => new THREE.MeshStandardMaterial({ color: new THREE.Color(o.top.wall).lerp(new THREE.Color('#5c6670'), 0.24).multiplyScalar(1.85), map: fall, bumpMap: bump, bumpScale: 1.6, roughness: 0.82 })));
   wall.position.set(0, 11, WALL_Z);
   const grain = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}table/birch.webp`, o.onChange);
   grain.colorSpace = THREE.SRGBColorSpace;
   grain.wrapS = grain.wrapT = THREE.MirroredRepeatWrapping;
   grain.repeat.set(2, 1.8);
   grain.anisotropy = 8;
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 24), kit.own('table', () => new THREE.MeshStandardMaterial({ map: grain, color: new THREE.Color(1.12, 1.12, 1.14), roughness: 0.62, envMapIntensity: 0.75 })));
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(40, 24), kit.own('table', () => new THREE.MeshStandardMaterial({ map: grain, color: new THREE.Color(1.24, 1.15, 1.16), roughness: 0.62, envMapIntensity: 0.75 })));
   table.rotation.x = -Math.PI / 2;
   table.position.z = WALL_Z + 12;
   table.receiveShadow = true;
